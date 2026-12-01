@@ -29,7 +29,6 @@ export function useRealtimePM(initialYear: number = 2026) {
   const pmPlansRef = useRef(pmPlans);
   pmPlansRef.current = pmPlans;
 
-  // Fetch plans from backend or IndexedDB/localStorage for the selected year
   const fetchPlans = useCallback(async (rawYear: number) => {
     const year = clampYearToStart(rawYear);
     try {
@@ -37,7 +36,6 @@ export function useRealtimePM(initialYear: number = 2026) {
       setError(null);
 
       const seedForYear = year === 2026 ? initialAnnualPMPlans : undefined;
-      // First try IndexedDB/localStorage immediately so user edits show up without delay
       const cached = await loadAsyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${year}`);
       const cleanedCached = Array.isArray(cached) ? sanitizePMPlans(cached, seedForYear) : [];
       if (cleanedCached.length > 0 && selectedYearRef.current === year) {
@@ -45,25 +43,36 @@ export function useRealtimePM(initialYear: number = 2026) {
         savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedCached, true);
       }
 
-      // Then check backend API if running
+      // โหลดจากเซิร์ฟเวอร์ (Redis) แล้วเอาไปทับรายเครื่อง
       const apiRes = await safeApiCall<{ success: boolean; pmPlans?: MachineAnnualPMPlan[] }>(
         `/api/pm-plans?year=${year}`
       );
-      if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.pmPlans) && apiRes.data.pmPlans.length > 0) {
-        const cleanedApi = sanitizePMPlans(apiRes.data.pmPlans, seedForYear);
-        savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedApi, true);
-        if (selectedYearRef.current === year) {
-          setPmPlans(cleanedApi);
+      if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.pmPlans)) {
+        const serverPlans = sanitizePMPlans(apiRes.data.pmPlans, seedForYear);
+        if (serverPlans.length > 0) {
+          const base =
+            cleanedCached.length > 0
+              ? cleanedCached
+              : year === 2026
+              ? initialAnnualPMPlans
+              : generateInitialAnnualPMPlans(year);
+          const serverMap = new Map(serverPlans.map((p) => [p.id, p]));
+          const merged = base.map((p) => serverMap.get(p.id) ?? p);
+          serverPlans.forEach((p) => {
+            if (!base.some((b) => b.id === p.id)) merged.push(p);
+          });
+          savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, merged, true);
+          if (selectedYearRef.current === year) {
+            setPmPlans(merged);
+          }
+          return;
         }
-        return;
       }
 
-      // If cached data was present, keep it
       if (cleanedCached.length > 0) {
         return;
       }
 
-      // Otherwise fallback: generate default plan for the year and persist it
       const generated = year === 2026 ? initialAnnualPMPlans : generateInitialAnnualPMPlans(year);
       savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, generated, true);
       if (selectedYearRef.current === year) {
@@ -80,7 +89,6 @@ export function useRealtimePM(initialYear: number = 2026) {
     fetchPlans(selectedYear);
   }, [selectedYear, fetchPlans]);
 
-  // Listen to SSE broadcast for realtime updates across browsers
   useEffect(() => {
     let eventSource: EventSource | null = null;
     try {
@@ -125,117 +133,84 @@ export function useRealtimePM(initialYear: number = 2026) {
     };
   }, [selectedYear]);
 
-  // Record actual execution (Act.) for a specific machine and month
+  // บันทึกแผนทั้งชุดของเครื่องนั้นไปที่เซิร์ฟเวอร์
+  const pushPlanToServer = async (plan: MachineAnnualPMPlan) => {
+    const apiRes = await safeApiCall<{ success: boolean; plan?: MachineAnnualPMPlan }>(
+      `/api/pm-plans/${plan.id}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(plan)
+      }
+    );
+    if (!apiRes.ok || !apiRes.data?.success) {
+      console.warn('[KOCH PM] บันทึกขึ้นเซิร์ฟเวอร์ไม่สำเร็จ status =', apiRes.status);
+    }
+    return apiRes.ok && !!apiRes.data?.success;
+  };
+
+  const applyPlanLocally = (updatedPlan: MachineAnnualPMPlan) => {
+    setPmPlans((prev) => {
+      const next = prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p));
+      savePersistentCache(`${CACHE_KEY_PREFIX}${updatedPlan.year}`, next, true);
+      return next;
+    });
+  };
+
   const recordActualPM = useCallback(async (planId: string, month: number, payload: Partial<PMMonthRecord>) => {
     try {
       setIsSaving(true);
-      let optimisticUpdatedPlan: MachineAnnualPMPlan | undefined;
+      const current = pmPlansRef.current.find((p) => p.id === planId);
+      if (!current) return { success: false };
 
-      // Optimistic update + persist to IndexedDB
-      setPmPlans((prev) => {
-        const next = prev.map((plan) => {
-          if (plan.id === planId) {
-            const existing = plan.months[month] || { month, monthLabel: `เดือน ${month}`, isPlanned: true, status: 'completed' };
-            const updatedMonth: PMMonthRecord = {
-              ...existing,
-              ...payload,
-              month
-            };
-            optimisticUpdatedPlan = {
-              ...plan,
-              months: {
-                ...plan.months,
-                [month]: updatedMonth
-              },
-              updatedAt: new Date().toISOString()
-            };
-            return optimisticUpdatedPlan;
-          }
-          return plan;
-        });
+      const existing = current.months[month] || {
+        month,
+        monthLabel: `เดือน ${month}`,
+        isPlanned: true,
+        status: 'completed'
+      };
+      const updatedPlan: MachineAnnualPMPlan = {
+        ...current,
+        months: {
+          ...current.months,
+          [month]: { ...existing, ...payload, month } as PMMonthRecord
+        },
+        updatedAt: new Date().toISOString()
+      };
 
-        const yearToSave = optimisticUpdatedPlan?.year || next[0]?.year || selectedYearRef.current;
-        savePersistentCache(`${CACHE_KEY_PREFIX}${yearToSave}`, next, true);
-        return next;
-      });
-
-      const apiRes = await safeApiCall<{ success: boolean; plan?: MachineAnnualPMPlan }>(
-        `/api/pm-plans/${planId}/record-actual`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            month,
-            ...payload
-          })
-        }
-      );
-
-      if (apiRes.ok && apiRes.data?.success && apiRes.data.plan) {
-        const serverPlan = apiRes.data.plan;
-        setPmPlans((prev) => {
-          const next = prev.map((p) => (p.id === serverPlan.id ? serverPlan : p));
-          savePersistentCache(`${CACHE_KEY_PREFIX}${serverPlan.year}`, next, true);
-          return next;
-        });
-        return { success: true, plan: serverPlan };
-      }
-
-      return { success: true, plan: optimisticUpdatedPlan || pmPlansRef.current.find((p) => p.id === planId) };
+      applyPlanLocally(updatedPlan);
+      const saved = await pushPlanToServer(updatedPlan);
+      return { success: true, saved, plan: updatedPlan };
     } catch (err: any) {
       console.error('[KOCH PM] Error recording actual PM:', err);
-      return { success: true };
+      return { success: false };
     } finally {
       setIsSaving(false);
     }
   }, []);
 
-  // Update a full plan or month details
   const updatePlan = useCallback(async (planId: string, updates: Partial<MachineAnnualPMPlan>) => {
     try {
       setIsSaving(true);
-      let optimisticPlan: MachineAnnualPMPlan | undefined;
+      const current = pmPlansRef.current.find((p) => p.id === planId);
+      if (!current) return { success: false };
 
-      setPmPlans((prev) => {
-        const next = prev.map((p) => {
-          if (p.id === planId) {
-            optimisticPlan = { ...p, ...updates, updatedAt: new Date().toISOString() };
-            return optimisticPlan;
-          }
-          return p;
-        });
-        const yearToSave = optimisticPlan?.year || next[0]?.year || selectedYearRef.current;
-        savePersistentCache(`${CACHE_KEY_PREFIX}${yearToSave}`, next, true);
-        return next;
-      });
+      const updatedPlan: MachineAnnualPMPlan = {
+        ...current,
+        ...updates,
+        updatedAt: new Date().toISOString()
+      };
 
-      const apiRes = await safeApiCall<{ success: boolean; plan?: MachineAnnualPMPlan }>(
-        `/api/pm-plans/${planId}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updates)
-        }
-      );
-
-      if (apiRes.ok && apiRes.data?.success && apiRes.data.plan) {
-        const serverPlan = apiRes.data.plan;
-        setPmPlans((prev) => {
-          const next = prev.map((p) => (p.id === planId ? serverPlan : p));
-          savePersistentCache(`${CACHE_KEY_PREFIX}${serverPlan.year}`, next, true);
-          return next;
-        });
-        return { success: true, plan: serverPlan };
-      }
-      return { success: true, plan: optimisticPlan };
+      applyPlanLocally(updatedPlan);
+      const saved = await pushPlanToServer(updatedPlan);
+      return { success: true, saved, plan: updatedPlan };
     } catch (err: any) {
-      return { success: true };
+      return { success: false };
     } finally {
       setIsSaving(false);
     }
   }, []);
 
-  // Compute stats across all 33 machines for the year
   const stats: AnnualPMStats = useMemo(() => {
     let totalPlanned = 0;
     let totalCompleted = 0;
@@ -265,9 +240,10 @@ export function useRealtimePM(initialYear: number = 2026) {
     });
 
     const achievementRate = totalPlanned > 0 ? Math.round((totalCompleted / totalPlanned) * 1000) / 10 : 0;
-    const onTimeRate = totalCompleted + totalDelayed > 0 
-      ? Math.round((totalCompleted / (totalCompleted + totalDelayed)) * 1000) / 10 
-      : 100;
+    const onTimeRate =
+      totalCompleted + totalDelayed > 0
+        ? Math.round((totalCompleted / (totalCompleted + totalDelayed)) * 1000) / 10
+        : 100;
 
     return {
       totalMachines: pmPlans.length,
