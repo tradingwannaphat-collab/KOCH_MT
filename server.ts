@@ -1,5 +1,5 @@
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
+import { createClient } from 'redis';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -36,6 +36,16 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+let redisClient: ReturnType<typeof createClient> | null = null;
+
+async function getRedis() {
+  if (!redisClient) {
+    redisClient = createClient({ url: process.env.REDIS_URL });
+    redisClient.on('error', (e) => console.error('[Redis]', e));
+  }
+  if (!redisClient.isOpen) await redisClient.connect();
+  return redisClient;
+}
 
 async function startServer() {
   const app = express();
@@ -46,100 +56,95 @@ async function startServer() {
 
   // Persistent File-backed database on disk (survives dev server restarts & reloads)
   const DATA_DIR = path.join(__dirname, 'data_storage');
-  const DB_FILE = path.join(DATA_DIR, 'app_db.json');
+  const REDIS_KEY = 'koch_mt_db';
+  let dirty = false;
 
-  function loadStoredData() {
-    try {
-      if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
-        const parsed = JSON.parse(raw);
-        console.log('[KOCH DB] Loaded persistent database from disk successfully.');
-        const loadedTickets = Array.isArray(parsed.tickets) && parsed.tickets.length > 0
-          ? sanitizeTickets(parsed.tickets, initialTickets)
-          : initialTickets;
-        const loadedMachines = Array.isArray(parsed.machines) && parsed.machines.length > 0
-          ? parsed.machines
-          : initialMachines;
-        const cleanedInspections = Array.isArray(parsed.inspections)
-          ? sanitizeInspectionSheets(parsed.inspections, initialInspectionSheets)
-          : [];
-        const loadedInspections = cleanedInspections.length > 0
-          ? cleanedInspections
-          : initialInspectionSheets;
-        const loadedBOM = Array.isArray(parsed.bomItems) && parsed.bomItems.length > 0
-          ? sanitizeBOMItems(parsed.bomItems, initialBOMItems)
-          : initialBOMItems;
-        const loadedSpareParts = Array.isArray(parsed.spareParts) && parsed.spareParts.length > 0
-          ? sanitizeSpareParts(parsed.spareParts, initialSpareParts)
-          : initialSpareParts;
-        const loadedStockTx = Array.isArray(parsed.stockTransactions) && parsed.stockTransactions.length > 0
-          ? sanitizeStockTransactions(parsed.stockTransactions, initialStockTransactions)
-          : initialStockTransactions;
-        const cleanedPM = Array.isArray(parsed.pmPlans) ? sanitizePMPlans(parsed.pmPlans, initialAnnualPMPlans) : [];
-        const loadedPM = cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans;
-        const loadedPdm = Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0
-          ? sanitizePdmReadings(parsed.pdmReadings, initialPdmReadings)
-          : initialPdmReadings;
-
-        return {
-          tickets: loadedTickets,
-          machines: loadedMachines,
-          inspections: loadedInspections,
-          bomItems: loadedBOM,
-          spareParts: loadedSpareParts,
-          stockTransactions: loadedStockTx,
-          pmPlans: loadedPM,
-          pdmReadings: loadedPdm
-        };
-      }
-    } catch (e) {
-      console.warn('[KOCH DB] Could not read app_db.json, using seed defaults:', e);
-    }
+  function buildState(p: any) {
+    p = p || {};
+    const has = (v: any) => Array.isArray(v) && v.length > 0;
+    const cleanedInsp = Array.isArray(p.inspections)
+      ? sanitizeInspectionSheets(p.inspections, initialInspectionSheets) : [];
+    const cleanedPM = Array.isArray(p.pmPlans)
+      ? sanitizePMPlans(p.pmPlans, initialAnnualPMPlans) : [];
     return {
-      tickets: initialTickets,
-      machines: initialMachines,
-      inspections: initialInspectionSheets,
-      bomItems: initialBOMItems,
-      spareParts: initialSpareParts,
-      stockTransactions: initialStockTransactions,
-      pmPlans: initialAnnualPMPlans,
-      pdmReadings: initialPdmReadings
+      tickets: has(p.tickets) ? sanitizeTickets(p.tickets, initialTickets) : initialTickets,
+      machines: has(p.machines) ? p.machines : initialMachines,
+      inspections: cleanedInsp.length > 0 ? cleanedInsp : initialInspectionSheets,
+      bomItems: has(p.bomItems) ? sanitizeBOMItems(p.bomItems, initialBOMItems) : initialBOMItems,
+      spareParts: has(p.spareParts) ? sanitizeSpareParts(p.spareParts, initialSpareParts) : initialSpareParts,
+      stockTransactions: has(p.stockTransactions)
+        ? sanitizeStockTransactions(p.stockTransactions, initialStockTransactions) : initialStockTransactions,
+      pmPlans: cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans,
+      pdmReadings: has(p.pdmReadings) ? sanitizePdmReadings(p.pdmReadings, initialPdmReadings) : initialPdmReadings
     };
   }
 
-  const stored = loadStoredData();
-  let tickets: MaintenanceTicket[] = [...stored.tickets];
-  let machines: MachineAsset[] = [...stored.machines];
-  let inspections: MachineMonthlyCheckSheet[] = [...stored.inspections];
-  let bomItems: MachineBOMItem[] = [...stored.bomItems];
-  let spareParts: SparePartItemMaster[] = [...stored.spareParts];
-  let stockTransactions: StockTransaction[] = [...stored.stockTransactions];
-  let pmPlans: MachineAnnualPMPlan[] = [...stored.pmPlans];
-  let pdmReadings: ConditionReading[] = [...stored.pdmReadings];
+  let tickets: MaintenanceTicket[] = [...initialTickets];
+  let machines: MachineAsset[] = [...initialMachines];
+  let inspections: MachineMonthlyCheckSheet[] = [...initialInspectionSheets];
+  let bomItems: MachineBOMItem[] = [...initialBOMItems];
+  let spareParts: SparePartItemMaster[] = [...initialSpareParts];
+  let stockTransactions: StockTransaction[] = [...initialStockTransactions];
+  let pmPlans: MachineAnnualPMPlan[] = [...initialAnnualPMPlans];
+  let pdmReadings: ConditionReading[] = [...initialPdmReadings];
 
-  function persistToDisk() {
+  async function loadFromRedis() {
     try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(DB_FILE, JSON.stringify({
-        tickets,
-        machines,
-        inspections,
-        bomItems,
-        spareParts,
-        stockTransactions,
-        pmPlans,
-        pdmReadings,
-        lastSaved: new Date().toISOString()
-      }, null, 2), 'utf-8');
-    } catch (err) {
-      console.error('[KOCH DB] Error persisting data to disk:', err);
+      const r = await getRedis();
+      const raw = await r.get(REDIS_KEY);
+      const s = buildState(raw ? JSON.parse(raw) : null);
+      tickets = [...s.tickets];
+      machines = [...s.machines];
+      inspections = [...s.inspections];
+      bomItems = [...s.bomItems];
+      spareParts = [...s.spareParts];
+      stockTransactions = [...s.stockTransactions];
+      pmPlans = [...s.pmPlans];
+      pdmReadings = [...s.pdmReadings];
+    } catch (e) {
+      console.warn('[KOCH DB] Redis read failed:', e);
     }
+    dirty = false;
   }
 
+  async function saveToRedis() {
+    try {
+      const r = await getRedis();
+      await r.set(REDIS_KEY, JSON.stringify({
+        tickets, machines, inspections, bomItems, spareParts,
+        stockTransactions, pmPlans, pdmReadings,
+        lastSaved: new Date().toISOString()
+      }));
+    } catch (e) {
+      console.error('[KOCH DB] Redis write failed:', e);
+    }
+    dirty = false;
+  }
+
+  // ชื่อเดิม เพื่อไม่ต้องแก้ทุกจุดที่เรียกใช้: แค่ติดธงว่ามีการเปลี่ยนแปลง
+  function persistToDisk() {
+    dirty = true;
+  }
+
+  // โหลดข้อมูลล่าสุดจาก Redis ก่อนทุก request และบันทึกก่อนตอบกลับถ้ามีการแก้ไข
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/events') return next();
+    await loadFromRedis();
+    const originalJson = res.json.bind(res);
+    (res as any).json = (body: any) => {
+      if (dirty) {
+        saveToRedis().finally(() => originalJson(body));
+      } else {
+        originalJson(body);
+      }
+      return res;
+    };
+    next();
+  });
+ 
+
   // Ensure disk file exists immediately with current data
-  persistToDisk();
+
 
   // SSE Client connections
   type SSEClient = { id: number; res: express.Response };
