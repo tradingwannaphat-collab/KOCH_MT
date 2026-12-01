@@ -15,7 +15,9 @@ export function useRealtimePM(initialYear: number = 2026) {
   }, []);
   const [pmPlans, setPmPlans] = useState<MachineAnnualPMPlan[]>(() => {
     const cached = loadSyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${safeInitialYear}`);
-    if (Array.isArray(cached) && cached.length > 0) return sanitizePMPlans(cached);
+    if (Array.isArray(cached) && cached.length > 0) {
+      return sanitizePMPlans(cached, safeInitialYear === 2026 ? initialAnnualPMPlans : undefined);
+    }
     return safeInitialYear === 2026 ? initialAnnualPMPlans : generateInitialAnnualPMPlans(safeInitialYear);
   });
   const [loading, setLoading] = useState(false);
@@ -34,9 +36,10 @@ export function useRealtimePM(initialYear: number = 2026) {
       setLoading(true);
       setError(null);
 
+      const seedForYear = year === 2026 ? initialAnnualPMPlans : undefined;
       // First try IndexedDB/localStorage immediately so user edits show up without delay
       const cached = await loadAsyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${year}`);
-      const cleanedCached = Array.isArray(cached) ? sanitizePMPlans(cached) : [];
+      const cleanedCached = Array.isArray(cached) ? sanitizePMPlans(cached, seedForYear) : [];
       if (cleanedCached.length > 0 && selectedYearRef.current === year) {
         setPmPlans(cleanedCached);
         savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedCached, true);
@@ -47,7 +50,7 @@ export function useRealtimePM(initialYear: number = 2026) {
         `/api/pm-plans?year=${year}`
       );
       if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.pmPlans) && apiRes.data.pmPlans.length > 0) {
-        const cleanedApi = sanitizePMPlans(apiRes.data.pmPlans);
+        const cleanedApi = sanitizePMPlans(apiRes.data.pmPlans, seedForYear);
         savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedApi, true);
         if (selectedYearRef.current === year) {
           setPmPlans(cleanedApi);

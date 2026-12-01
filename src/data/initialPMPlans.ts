@@ -52,7 +52,7 @@ export function getMachineDefaultFrequency(m: any): PMFrequency {
   return '1M';
 }
 
-// Generate annual PM plan for a machine in a given year (ข้อมูลเริ่มต้น พ.ย. 2569 / 2026-11 เป็นต้นไป)
+// Generate annual PM plan for a machine in a given year (ข้อมูลเริ่มต้น ต.ค. 2569 / 2026-10 เป็นต้นไป)
 export function generateMachineAnnualPlan(machine: any, rawYear: number): MachineAnnualPMPlan {
   const year = clampYearToStart(rawYear);
   const defaultFreq = getMachineDefaultFrequency(machine);
@@ -62,7 +62,7 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
   const assignedWeek = ((machine.no || 1) % 4) + 1; // Week 1 to 4
 
   for (let m = 1; m <= 12; m++) {
-    // ก่อนเดือน พ.ย. 2569 (ม.ค. - ต.ค. 2569) ไม่มีข้อมูลแผนและผล PM
+    // ก่อนเดือน ต.ค. 2569 (ม.ค. - ก.ย. 2569) ไม่มีข้อมูลแผนและผล PM
     if (isBeforeDataStartYearMonth(year, m)) {
       months[m] = {
         month: m,
@@ -96,7 +96,7 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
       }
     }
 
-    // Status logic starting from November 2026 (พ.ย. 2569) onwards
+    // Status logic starting from October 2026 (ต.ค. 2569) onwards
     let status: PMMonthRecord['status'] = 'unplanned';
     let actualDate: string | undefined = undefined;
     let actualTechnicians: string[] | undefined = undefined;
@@ -110,15 +110,15 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
       const plannedDay = Math.min(28, assignedWeek * 7 - 2);
       const plannedDate = `${year}-${monthNumStr}-${String(plannedDay).padStart(2, '0')}`;
 
-      if (year === 2026 && m === 11) {
-        // เดือนเริ่มต้นข้อมูล: พฤศจิกายน 2569 (พ.ย. 2569)
+      if (year === 2026 && m === 10) {
+        // เดือนเริ่มต้นข้อมูล: ตุลาคม 2569 (ต.ค. 2569)
         if (assignedWeek === 1) {
           status = 'completed';
-          actualDate = `${year}-11-05`;
+          actualDate = `${year}-10-05`;
           actualTechnicians = ['นายประสิทธิ์ (วิศวกร)', 'ทีมช่างซ่อมบำรุง KOCH'];
           supervisorName = 'นายเกียรติศักดิ์ พ.';
           durationHours = 2.0;
-          findings = 'ตรวจเช็คเปิดรอบแรก พ.ย. 2569 ระบบกลไกและไฟฟ้าปกติ';
+          findings = 'ตรวจเช็คเปิดรอบแรก ต.ค. 2569 ระบบกลไกและไฟฟ้าปกติ';
           correctiveAction = 'อัดจาระบีครบจุด ปรับความตึงสายพาน และทำความสะอาดตู้คอนโทรล';
           if (machine.id === 'm-01') {
             replacedParts = [
@@ -127,17 +127,17 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
           }
         } else if (assignedWeek === 2) {
           status = 'in_progress';
-          actualDate = `${year}-11-12`;
+          actualDate = `${year}-10-12`;
           actualTechnicians = ['นายเปา (ช่างไฟฟ้า)', 'นายประสิทธิ์ (วิศวกร)'];
           supervisorName = 'นายเกียรติศักดิ์ พ.';
           durationHours = 1.5;
-          findings = 'อยู่ระหว่างดำเนินการตรวจเช็คระบบไฟฟ้าและชุดเกียร์รอบ พ.ย. 2569';
+          findings = 'อยู่ระหว่างดำเนินการตรวจเช็คระบบไฟฟ้าและชุดเกียร์รอบ ต.ค. 2569';
           correctiveAction = 'ตรวจวัดกระแสไฟฟ้ามอเตอร์และทดสอบระบบหยุดฉุกเฉินแล้ว';
         } else {
           status = 'planned';
         }
       } else {
-        // เดือนธันวาคม 2569 และปี 2570+ เป็นแผนล่วงหน้า
+        // เดือนพฤศจิกายน–ธันวาคม 2569 และปี 2570+ เป็นแผนล่วงหน้า
         status = 'planned';
       }
 

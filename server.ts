@@ -18,6 +18,7 @@ import { initialPdmReadings } from './src/data/initialPdmReadings.ts';
 import { ConditionReading } from './src/types/pdm.ts';
 import {
   DATA_START_MONTH_STR,
+  DATA_START_LABEL_TH,
   clampMonthStrToStart,
   clampYearToStart,
   clampDateStrToStart,
@@ -58,7 +59,7 @@ async function startServer() {
           ? parsed.machines
           : initialMachines;
         const cleanedInspections = Array.isArray(parsed.inspections)
-          ? sanitizeInspectionSheets(parsed.inspections)
+          ? sanitizeInspectionSheets(parsed.inspections, initialInspectionSheets)
           : [];
         const loadedInspections = cleanedInspections.length > 0
           ? cleanedInspections
@@ -72,7 +73,7 @@ async function startServer() {
         const loadedStockTx = Array.isArray(parsed.stockTransactions) && parsed.stockTransactions.length > 0
           ? sanitizeStockTransactions(parsed.stockTransactions, initialStockTransactions)
           : initialStockTransactions;
-        const cleanedPM = Array.isArray(parsed.pmPlans) ? sanitizePMPlans(parsed.pmPlans) : [];
+        const cleanedPM = Array.isArray(parsed.pmPlans) ? sanitizePMPlans(parsed.pmPlans, initialAnnualPMPlans) : [];
         const loadedPM = cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans;
         const loadedPdm = Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0
           ? sanitizePdmReadings(parsed.pdmReadings, initialPdmReadings)
@@ -1234,7 +1235,7 @@ Respond ONLY with a JSON object:
         return res.status(400).json({ success: false, message: 'Invalid month (1-12 required)' });
       }
       if (isBeforeDataStartYearMonth(plan.year, targetMonth)) {
-        return res.status(400).json({ success: false, message: 'ข้อมูลเริ่มต้นตั้งแต่เดือน พ.ย. 2569 (2026-11) เป็นต้นไป' });
+        return res.status(400).json({ success: false, message: `ข้อมูลเริ่มต้นตั้งแต่เดือน ${DATA_START_LABEL_TH} (${DATA_START_MONTH_STR}) เป็นต้นไป` });
       }
 
       const existingRecord = plan.months[targetMonth] || {

@@ -37,6 +37,7 @@ import { THAI_MONTH_NAMES, THAI_MONTH_SHORT, STANDARD_PM_TASKS } from '../data/i
 import { KochLogo } from './KochLogo';
 import { exportElementToPdf, printElementOnly } from '../utils/pdfExport';
 import {
+  DATA_START_MONTH,
   DATA_START_DATE_STR,
   DATA_START_LABEL_TH,
   clampDateStrToStart,
@@ -69,7 +70,7 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
 }) => {
   // Navigation & View Mode: 'matrix' (Annual Plan vs Act Grid) | 'monthly' (Cards by Month) | 'printable' (A4 Landscape)
   const [activeViewMode, setActiveViewMode] = useState<'matrix' | 'monthly' | 'printable'>('matrix');
-  const [selectedMonthForView, setSelectedMonthForView] = useState<number>(11); // Default November
+  const [selectedMonthForView, setSelectedMonthForView] = useState<number>(DATA_START_MONTH); // Default October
   
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,13 +106,13 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
   const printSheetRef = useRef<HTMLDivElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
-  // Available Thai years (เริ่มต้นข้อมูล พ.ย. 2569 เป็นต้นไป)
+  // Available Thai years (เริ่มต้นข้อมูล ต.ค. 2569 เป็นต้นไป)
   const availableYears = [
-    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026 • เริ่ม พ.ย.)' },
+    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026 • เริ่ม ต.ค.)' },
     { year: 2027, thaiYear: 2570, label: 'ปี 2570 (2027)' }
   ];
 
-  // Ensure selected year is restricted to 2026 (2569) or 2027 (2570) and month respects Nov 2026 start
+  // Ensure selected year is restricted to 2026 (2569) or 2027 (2570) and month respects Oct 2026 start
   React.useEffect(() => {
     if (selectedYear !== 2026 && selectedYear !== 2027) {
       onSelectYear(2026);

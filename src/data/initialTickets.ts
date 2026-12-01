@@ -1,12 +1,12 @@
 import { MaintenanceTicket } from '../types/ticket';
 
-// ข้อมูลใบแจ้งซ่อมมาตรฐานประจำระบบ KOCH (FM-MN01-03) — เริ่มต้นข้อมูลตั้งแต่ พ.ย. 2569 (2026-11) เป็นต้นไป
+// ข้อมูลใบแจ้งซ่อมมาตรฐานประจำระบบ KOCH (FM-MN01-03) — เริ่มต้นข้อมูลตั้งแต่ ต.ค. 2569 (2026-10) เป็นต้นไป
 export const initialTickets: MaintenanceTicket[] = [
   {
     id: 'ticket-stitching-bs11',
-    ticketNo: 'MN-202611-002',
+    ticketNo: 'MN-202610-002',
     formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
-    requestDate: '2026-11-02',
+    requestDate: '2026-10-02',
     requestTime: '03:34',
     requesterName: 'นายประสิทธิ์ วิศวกร',
     department: 'ฝ่ายผลิต',
@@ -20,14 +20,14 @@ export const initialTickets: MaintenanceTicket[] = [
     ],
     requesterSign: {
       name: 'นายประสิทธิ์ วิศวกร',
-      date: '2026-11-02',
+      date: '2026-10-02',
       time: '03:34',
       isSigned: true,
       signatureDataUrl: ''
     },
     receiverSign: {
       name: 'นายเปา (ช่างไฟฟ้า)',
-      date: '2026-11-02',
+      date: '2026-10-02',
       time: '03:35',
       isSigned: true
     },
@@ -54,9 +54,9 @@ export const initialTickets: MaintenanceTicket[] = [
         unit: 'กระป๋อง'
       }
     ],
-    startDate: '2026-11-02',
+    startDate: '2026-10-02',
     startTime: '03:35',
-    endDate: '2026-11-02',
+    endDate: '2026-10-02',
     endTime: '04:15',
     durationText: '40 นาที',
     technicians: [
@@ -66,26 +66,26 @@ export const initialTickets: MaintenanceTicket[] = [
     ],
     requesterApproval: {
       name: 'นายประสิทธิ์ วิศวกร',
-      date: '2026-11-02',
+      date: '2026-10-02',
       time: '04:20',
       isSigned: true
     },
     technicianApproval: {
       name: 'นายเปา (ช่างไฟฟ้า)',
-      date: '2026-11-02',
+      date: '2026-10-02',
       time: '04:15',
       isSigned: true
     },
     supervisorApproval: {
       name: 'เกียรติศักดิ์ พรหมดี (หัวหน้าแผนกซ่อมบำรุง)',
-      date: '2026-11-02',
+      date: '2026-10-02',
       time: '04:30',
       isSigned: false
     },
     progressLogs: [
       {
         id: 'p-1',
-        timestamp: '2026-11-02 03:34',
+        timestamp: '2026-10-02 03:34',
         author: 'นายประสิทธิ์ วิศวกร',
         role: 'ช่างแจ้งซ่อม',
         action: 'สร้างใบแจ้งซ่อมใหม่ผ่านระบบมือถือ',
@@ -94,7 +94,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-2',
-        timestamp: '2026-11-02 03:35',
+        timestamp: '2026-10-02 03:35',
         author: 'นายเปา (ช่างไฟฟ้า)',
         role: 'ทีมซ่อมบำรุง',
         action: 'รับแจ้งงานซ่อมบำรุงและลงพื้นที่ตรวจสอบหน้างาน',
@@ -103,7 +103,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-3',
-        timestamp: '2026-11-02 03:36',
+        timestamp: '2026-10-02 03:36',
         author: 'นายประสิทธิ์ วิศวกร',
         role: 'ช่างผู้ปฏิบัติงาน',
         action: 'เปลี่ยนสถานะเป็น [กำลังซ่อมแซม]',
@@ -112,7 +112,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-4',
-        timestamp: '2026-11-02 03:36',
+        timestamp: '2026-10-02 03:36',
         author: 'นายประสิทธิ์ วิศวกร',
         role: 'ช่างผู้ปฏิบัติงาน',
         action: 'ตรวจสอบพบเศษลวดติดขัดในร่องสไลด์',
@@ -121,7 +121,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-5',
-        timestamp: '2026-11-02 03:37',
+        timestamp: '2026-10-02 03:37',
         author: 'เปา',
         role: 'ช่างผู้ปฏิบัติงาน',
         action: 'รอปรับตั้ง',
@@ -130,7 +130,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-6',
-        timestamp: '2026-11-02 03:38',
+        timestamp: '2026-10-02 03:38',
         author: 'นายเปา (ช่างไฟฟ้า)',
         role: 'ทีมซ่อมบำรุง',
         action: 'บันทึกขั้นตอนการแก้ไขและข้อมูลการซ่อมแซมเรียบร้อย',
@@ -139,7 +139,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-7',
-        timestamp: '2026-11-02 03:45',
+        timestamp: '2026-10-02 03:45',
         author: 'นายประสิทธิ์ วิศวกร',
         role: 'ช่างผู้ปฏิบัติงาน',
         action: 'เริ่มทดสอบเดินเครื่อง Trial Run (รอบที่ 1)',
@@ -148,7 +148,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-8',
-        timestamp: '2026-11-02 03:55',
+        timestamp: '2026-10-02 03:55',
         author: 'นายเปา (ช่างไฟฟ้า)',
         role: 'ทีมซ่อมบำรุง',
         action: 'ทดสอบเย็บต่อเนื่องกับงานผลิตจริง 50 กล่อง',
@@ -157,7 +157,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-9',
-        timestamp: '2026-11-02 04:10',
+        timestamp: '2026-10-02 04:10',
         author: 'นายประสิทธิ์ วิศวกร',
         role: 'ช่างผู้ปฏิบัติงาน',
         action: 'ส่งมอบเครื่องจักรคืนฝ่ายผลิต',
@@ -166,7 +166,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-10',
-        timestamp: '2026-11-02 04:15',
+        timestamp: '2026-10-02 04:15',
         author: 'นายเปา (ช่างไฟฟ้า)',
         role: 'ทีมซ่อมบำรุง',
         action: 'ลงลายมือชื่อช่างผู้ปฏิบัติงาน และรอฝ่ายบริหารอนุมัติปิดงาน',
@@ -174,14 +174,14 @@ export const initialTickets: MaintenanceTicket[] = [
         statusChange: 'in_progress'
       }
     ],
-    createdAt: '2026-11-02T03:34:00.000Z',
-    updatedAt: '2026-11-02T04:15:00.000Z'
+    createdAt: '2026-10-02T03:34:00.000Z',
+    updatedAt: '2026-10-02T04:15:00.000Z'
   },
   {
     id: 'ticket-slot-bs01',
-    ticketNo: 'MN-202611-001',
+    ticketNo: 'MN-202610-001',
     formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
-    requestDate: '2026-11-05',
+    requestDate: '2026-10-05',
     requestTime: '08:30',
     requesterName: 'สมเกียรติ มั่นคง',
     department: 'ฝ่ายผลิต',
@@ -195,14 +195,14 @@ export const initialTickets: MaintenanceTicket[] = [
     ],
     requesterSign: {
       name: 'สมเกียรติ มั่นคง',
-      date: '2026-11-05',
+      date: '2026-10-05',
       time: '08:30',
       isSigned: true,
       signatureDataUrl: ''
     },
     receiverSign: {
       name: 'ประสิทธิ์ วิศวกร',
-      date: '2026-11-05',
+      date: '2026-10-05',
       time: '08:45',
       isSigned: true
     },
@@ -222,9 +222,9 @@ export const initialTickets: MaintenanceTicket[] = [
         unit: 'ตัว'
       }
     ],
-    startDate: '2026-11-05',
+    startDate: '2026-10-05',
     startTime: '09:00',
-    endDate: '2026-11-05',
+    endDate: '2026-10-05',
     endTime: '10:30',
     durationText: '1 ชั่วโมง 30 นาที',
     technicians: [
@@ -234,26 +234,26 @@ export const initialTickets: MaintenanceTicket[] = [
     ],
     requesterApproval: {
       name: 'สมเกียรติ มั่นคง',
-      date: '2026-11-05',
+      date: '2026-10-05',
       time: '10:45',
       isSigned: true
     },
     technicianApproval: {
       name: 'ประสิทธิ์ วิศวกร',
-      date: '2026-11-05',
+      date: '2026-10-05',
       time: '10:30',
       isSigned: true
     },
     supervisorApproval: {
       name: 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน)',
-      date: '2026-11-05',
+      date: '2026-10-05',
       time: '11:00',
       isSigned: true
     },
     progressLogs: [
       {
         id: 'p-s1',
-        timestamp: '2026-11-05 08:30',
+        timestamp: '2026-10-05 08:30',
         author: 'สมเกียรติ มั่นคง',
         role: 'ผู้ตรวจเช็คประจำวัน',
         action: 'เปิดใบแจ้งซ่อมจากผลตรวจเช็คข้อ 3 ผิดปกติ',
@@ -262,7 +262,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-s2',
-        timestamp: '2026-11-05 08:45',
+        timestamp: '2026-10-05 08:45',
         author: 'ประสิทธิ์ วิศวกร',
         role: 'ช่างเครื่องกล',
         action: 'รับแจ้งงานซ่อมและเข้าตรวจสอบหน้างาน',
@@ -271,7 +271,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-s3',
-        timestamp: '2026-11-05 10:30',
+        timestamp: '2026-10-05 10:30',
         author: 'ประสิทธิ์ วิศวกร',
         role: 'ช่างเครื่องกล',
         action: 'ขันกวดน็อตและปรับตั้งระนาบเสร็จสิ้น',
@@ -279,14 +279,14 @@ export const initialTickets: MaintenanceTicket[] = [
         statusChange: 'completed'
       }
     ],
-    createdAt: '2026-11-05T08:30:00.000Z',
-    updatedAt: '2026-11-05T10:30:00.000Z'
+    createdAt: '2026-10-05T08:30:00.000Z',
+    updatedAt: '2026-10-05T10:30:00.000Z'
   },
   {
     id: 'ticket-cutting-bs02',
-    ticketNo: 'MN-202611-003',
+    ticketNo: 'MN-202610-003',
     formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
-    requestDate: '2026-11-10',
+    requestDate: '2026-10-10',
     requestTime: '13:15',
     requesterName: 'วินัย สมบูรณ์',
     department: 'ฝ่ายผลิต',
@@ -300,14 +300,14 @@ export const initialTickets: MaintenanceTicket[] = [
     ],
     requesterSign: {
       name: 'วินัย สมบูรณ์',
-      date: '2026-11-10',
+      date: '2026-10-10',
       time: '13:15',
       isSigned: true,
       signatureDataUrl: ''
     },
     receiverSign: {
       name: 'ประสิทธิ์ วิศวกร',
-      date: '2026-11-10',
+      date: '2026-10-10',
       time: '13:20',
       isSigned: true
     },
@@ -334,7 +334,7 @@ export const initialTickets: MaintenanceTicket[] = [
         unit: 'ตัว'
       }
     ],
-    startDate: '2026-11-10',
+    startDate: '2026-10-10',
     startTime: '13:30',
     endDate: '',
     endTime: '',
@@ -365,7 +365,7 @@ export const initialTickets: MaintenanceTicket[] = [
     progressLogs: [
       {
         id: 'p-c1',
-        timestamp: '2026-11-10 13:15',
+        timestamp: '2026-10-10 13:15',
         author: 'วินัย สมบูรณ์',
         role: 'ผู้ควบคุมเครื่อง',
         action: 'กดปุ่มแจ้งเหตุฉุกเฉินลมตกหน้างาน',
@@ -374,7 +374,7 @@ export const initialTickets: MaintenanceTicket[] = [
       },
       {
         id: 'p-c2',
-        timestamp: '2026-11-10 13:20',
+        timestamp: '2026-10-10 13:20',
         author: 'ประสิทธิ์ วิศวกร',
         role: 'ช่างนิวเมติกส์',
         action: 'เข้าตรวจสอบและพบจุดรั่ว',
@@ -382,7 +382,7 @@ export const initialTickets: MaintenanceTicket[] = [
         statusChange: 'in_progress'
       }
     ],
-    createdAt: '2026-11-10T13:15:00.000Z',
-    updatedAt: '2026-11-10T13:30:00.000Z'
+    createdAt: '2026-10-10T13:15:00.000Z',
+    updatedAt: '2026-10-10T13:30:00.000Z'
   }
 ];

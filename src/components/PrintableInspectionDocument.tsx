@@ -75,7 +75,7 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
   const days = sheet.days || {};
   const daysArray = Array.from({ length: 31 }, (_, i) => i + 1);
 
-  // Month and Year display (e.g., พฤศจิกายน 2569 / November 2026)
+  // Month and Year display (e.g., ตุลาคม 2569 / October 2026)
   const safeSheetMonth = clampMonthStrToStart(sheet.month || DATA_START_MONTH_STR);
   const [yearStr, monthStr] = safeSheetMonth.split('-');
   const parsedYear = parseInt(yearStr, 10) || 2026;
@@ -192,7 +192,7 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
             </button>
           </div>
 
-          {/* Year & Month selector starting from พ.ย. 2569 (2026-11) onwards */}
+          {/* Year & Month selector starting from ต.ค. 2569 (2026-10) onwards */}
           {onSelectMonth && (
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1">
               <span className="text-xs font-bold text-slate-600">รอบตรวจ:</span>

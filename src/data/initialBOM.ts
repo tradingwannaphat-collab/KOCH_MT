@@ -1,6 +1,6 @@
 import { MachineBOMItem } from '../types/bom';
 
-// ข้อมูล BOM เครื่องจักรและประวัติการเปลี่ยนอะไหล่ — เริ่มต้นข้อมูลตั้งแต่ พ.ย. 2569 (2026-11) เป็นต้นไป
+// ข้อมูล BOM เครื่องจักรและประวัติการเปลี่ยนอะไหล่ — เริ่มต้นข้อมูลตั้งแต่ ต.ค. 2569 (2026-10) เป็นต้นไป
 export const initialBOMItems: MachineBOMItem[] = [
   // 1. Slot (BS-01 / MA2312014)
   {
@@ -18,8 +18,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ชุด',
     replacementCycleDays: 180,
     cycleLabel: 'ทุก 6 เดือน (180 วัน)',
-    lastReplacedDate: '2026-11-05',
-    nextDueDate: '2027-05-04',
+    lastReplacedDate: '2026-10-05',
+    nextDueDate: '2027-04-03',
     status: 'normal',
     supplier: 'บริษัท ไทยคัตติ้งทูลส์ จำกัด',
     unitCostEstimate: 4500,
@@ -28,17 +28,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-01-01-1',
         bomItemId: 'bom-01-01',
-        replacedDate: '2026-11-05',
+        replacedDate: '2026-10-05',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 4,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
-        notes: 'ตรวจตั้งรอบเริ่มต้น พ.ย. 2569 เปลี่ยนใบมีดเซาะร่องยกชุด 4 ตัว พร้อมปรับตั้งระยะ Clearance 0.15mm',
-        createdAt: '2026-11-05T14:30:00Z'
+        notes: 'ตรวจตั้งรอบเริ่มต้น ต.ค. 2569 เปลี่ยนใบมีดเซาะร่องยกชุด 4 ตัว พร้อมปรับตั้งระยะ Clearance 0.15mm',
+        createdAt: '2026-10-05T14:30:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-05T14:30:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-05T14:30:00Z'
   },
   {
     id: 'bom-01-02',
@@ -55,8 +55,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ตลับ',
     replacementCycleDays: 365,
     cycleLabel: 'ทุก 1 ปี (365 วัน)',
-    lastReplacedDate: '2026-11-06',
-    nextDueDate: '2027-11-06',
+    lastReplacedDate: '2026-10-06',
+    nextDueDate: '2027-10-06',
     status: 'normal',
     supplier: 'NSK Bearings Thailand',
     unitCostEstimate: 850,
@@ -65,17 +65,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-01-02-1',
         bomItemId: 'bom-01-02',
-        replacedDate: '2026-11-06',
+        replacedDate: '2026-10-06',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 2,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
-        notes: 'เปลี่ยนตลับลูกปืนฝั่งมอเตอร์และฝั่งขับสายพาน รอบเริ่มต้น พ.ย. 2569',
-        createdAt: '2026-11-06T16:00:00Z'
+        notes: 'เปลี่ยนตลับลูกปืนฝั่งมอเตอร์และฝั่งขับสายพาน รอบเริ่มต้น ต.ค. 2569',
+        createdAt: '2026-10-06T16:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-06T16:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-06T16:00:00Z'
   },
   {
     id: 'bom-01-03',
@@ -92,8 +92,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'เส้น',
     replacementCycleDays: 180,
     cycleLabel: 'ทุก 6 เดือน (180 วัน)',
-    lastReplacedDate: '2026-11-05',
-    nextDueDate: '2027-05-04',
+    lastReplacedDate: '2026-10-05',
+    nextDueDate: '2027-04-03',
     status: 'normal',
     supplier: 'มิตซูโบชิ สยาม',
     unitCostEstimate: 420,
@@ -102,17 +102,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-01-03-1',
         bomItemId: 'bom-01-03',
-        replacedDate: '2026-11-05',
+        replacedDate: '2026-10-05',
         technician: 'ประสิทธิ์ วิศวกร',
         quantity: 3,
         reason: 'wear_tear',
         reasonLabel: 'เสื่อมสภาพตามอายุการใช้งาน',
-        notes: 'เปลี่ยนสายพานส่งกำลังใหม่ยกชุด 3 เส้นพร้อมกันรอบ พ.ย. 2569',
-        createdAt: '2026-11-05T11:20:00Z'
+        notes: 'เปลี่ยนสายพานส่งกำลังใหม่ยกชุด 3 เส้นพร้อมกันรอบ ต.ค. 2569',
+        createdAt: '2026-10-05T11:20:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-05T11:20:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-05T11:20:00Z'
   },
 
   // 2. Cutting (BS-02 / MA2312001)
@@ -131,8 +131,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'เล่ม',
     replacementCycleDays: 120,
     cycleLabel: 'ทุก 4 เดือน (120 วัน)',
-    lastReplacedDate: '2026-11-03',
-    nextDueDate: '2027-03-03',
+    lastReplacedDate: '2026-10-03',
+    nextDueDate: '2027-01-31',
     status: 'normal',
     supplier: 'เยอรมันคัตเตอร์ พาร์ทส',
     unitCostEstimate: 18500,
@@ -141,17 +141,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-02-01-1',
         bomItemId: 'bom-02-01',
-        replacedDate: '2026-11-03',
+        replacedDate: '2026-10-03',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 1,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'สลับเปลี่ยนใบมีดเล่มสำรองที่เพิ่งลับคมเสร็จ ตั้งมุมเฉือน 24 องศา',
-        createdAt: '2026-11-03T09:00:00Z'
+        createdAt: '2026-10-03T09:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-03T09:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-03T09:00:00Z'
   },
   {
     id: 'bom-02-02',
@@ -168,8 +168,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ชุด',
     replacementCycleDays: 365,
     cycleLabel: 'ทุก 1 ปี (365 วัน)',
-    lastReplacedDate: '2026-11-04',
-    nextDueDate: '2027-11-04',
+    lastReplacedDate: '2026-10-04',
+    nextDueDate: '2027-10-04',
     status: 'normal',
     supplier: 'เอสเคพี ไฮดรอลิก',
     unitCostEstimate: 2800,
@@ -178,17 +178,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-02-02-1',
         bomItemId: 'bom-02-02',
-        replacedDate: '2026-11-04',
+        replacedDate: '2026-10-04',
         technician: 'สุรศักดิ์ โชคชัย',
         quantity: 1,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'ตรวจโอเวอร์ฮอลกระบอกกดกระดาษ เปลี่ยนซีลและโอริงครบชุด',
-        createdAt: '2026-11-04T15:30:00Z'
+        createdAt: '2026-10-04T15:30:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-04T15:30:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-04T15:30:00Z'
   },
 
   // 3. Flexo (BS-09 / MA2312009)
@@ -207,8 +207,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'เส้น',
     replacementCycleDays: 30,
     cycleLabel: 'ทุก 1 เดือน (30 วัน)',
-    lastReplacedDate: '2026-11-01',
-    nextDueDate: '2026-12-01',
+    lastReplacedDate: '2026-10-01',
+    nextDueDate: '2026-10-31',
     status: 'due_soon',
     supplier: 'สยามกราฟิก ซัพพลาย',
     unitCostEstimate: 650,
@@ -217,17 +217,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-09-01-1',
         bomItemId: 'bom-09-01',
-        replacedDate: '2026-11-01',
+        replacedDate: '2026-10-01',
         technician: 'ประสิทธิ์ วิศวกร',
         quantity: 2,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
-        notes: 'เปลี่ยนใบมีดปาดหมึกช่องพิมพ์ 1 และ 2 รอบต้นเดือน พ.ย. 2569',
-        createdAt: '2026-11-01T08:30:00Z'
+        notes: 'เปลี่ยนใบมีดปาดหมึกช่องพิมพ์ 1 และ 2 รอบต้นเดือน ต.ค. 2569',
+        createdAt: '2026-10-01T08:30:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-01T08:30:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-01T08:30:00Z'
   },
   {
     id: 'bom-09-02',
@@ -244,8 +244,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'อัน',
     replacementCycleDays: 60,
     cycleLabel: 'ทุก 2 เดือน (60 วัน)',
-    lastReplacedDate: '2026-11-02',
-    nextDueDate: '2027-01-01',
+    lastReplacedDate: '2026-10-02',
+    nextDueDate: '2026-12-01',
     status: 'normal',
     supplier: 'สยามกราฟิก ซัพพลาย',
     unitCostEstimate: 550,
@@ -254,17 +254,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-09-02-1',
         bomItemId: 'bom-09-02',
-        replacedDate: '2026-11-02',
+        replacedDate: '2026-10-02',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 2,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'เปลี่ยนไส้กรองตาข่ายสแตนเลสระบบหมุนเวียนหมึกพิมพ์',
-        createdAt: '2026-11-02T16:00:00Z'
+        createdAt: '2026-10-02T16:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-02T16:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-02T16:00:00Z'
   },
 
   // 4. Die Cut 1 (BS-05 / MA2312006)
@@ -283,8 +283,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'แผ่น',
     replacementCycleDays: 90,
     cycleLabel: 'ทุก 3 เดือน (90 วัน)',
-    lastReplacedDate: '2026-11-05',
-    nextDueDate: '2027-02-03',
+    lastReplacedDate: '2026-10-05',
+    nextDueDate: '2027-01-03',
     status: 'normal',
     supplier: 'โพลียูรีเทน อินดัสตรี',
     unitCostEstimate: 1200,
@@ -293,17 +293,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-05-01-1',
         bomItemId: 'bom-05-01',
-        replacedDate: '2026-11-05',
+        replacedDate: '2026-10-05',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 8,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'เปลี่ยนแผ่นยางรองตัด Anvil Cover ใหม่ครบทั้ง 8 แผ่น',
-        createdAt: '2026-11-05T13:00:00Z'
+        createdAt: '2026-10-05T13:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-05T13:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-05T13:00:00Z'
   },
 
   // 5. Stitching Manul (BS-11 / MA2312002)
@@ -322,8 +322,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ชุด',
     replacementCycleDays: 60,
     cycleLabel: 'ทุก 2 เดือน (60 วัน)',
-    lastReplacedDate: '2026-11-02',
-    nextDueDate: '2027-01-01',
+    lastReplacedDate: '2026-10-02',
+    nextDueDate: '2026-12-01',
     status: 'normal',
     supplier: 'เคเอสที แมชชีนเนอรี่',
     unitCostEstimate: 950,
@@ -332,17 +332,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-11-01-1',
         bomItemId: 'bom-11-01',
-        replacedDate: '2026-11-02',
+        replacedDate: '2026-10-02',
         technician: 'สุรศักดิ์ โชคชัย',
         quantity: 1,
         reason: 'wear_tear',
         reasonLabel: 'เสื่อมสภาพตามอายุการใช้งาน',
         notes: 'ใบมีดทื่อ ตัดลวดแล้วปลายเย็บมีติ่งแหลม ทำการเปลี่ยนใบมีดใหม่',
-        createdAt: '2026-11-02T10:30:00Z'
+        createdAt: '2026-10-02T10:30:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-02T10:30:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-02T10:30:00Z'
   },
 
   // 6. Air pump (BS-18 / HA2311016)
@@ -361,8 +361,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ลูก',
     replacementCycleDays: 180,
     cycleLabel: 'ทุก 6 เดือน หรือ 2,500 ชม.',
-    lastReplacedDate: '2026-11-08',
-    nextDueDate: '2027-05-07',
+    lastReplacedDate: '2026-10-08',
+    nextDueDate: '2027-04-06',
     status: 'normal',
     supplier: 'ฟูเซิง อินดัสเตรียล ประเทศไทย',
     unitCostEstimate: 3200,
@@ -371,17 +371,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-18-01-1',
         bomItemId: 'bom-18-01',
-        replacedDate: '2026-11-08',
+        replacedDate: '2026-10-08',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 1,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'เปลี่ยนลูกกรองแยกน้ำมัน-อากาศ และไส้กรองลมดูดเข้า',
-        createdAt: '2026-11-08T14:00:00Z'
+        createdAt: '2026-10-08T14:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-08T14:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-08T14:00:00Z'
   },
   {
     id: 'bom-18-02',
@@ -398,8 +398,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ลิตร',
     replacementCycleDays: 180,
     cycleLabel: 'ทุก 6 เดือน หรือ 3,000 ชม.',
-    lastReplacedDate: '2026-11-08',
-    nextDueDate: '2027-05-07',
+    lastReplacedDate: '2026-10-08',
+    nextDueDate: '2027-04-06',
     status: 'normal',
     supplier: 'เชลล์ ประเทศไทย',
     unitCostEstimate: 6800,
@@ -408,17 +408,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-18-02-1',
         bomItemId: 'bom-18-02',
-        replacedDate: '2026-11-08',
+        replacedDate: '2026-10-08',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 20,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'ถ่ายน้ำมันเครื่องเก่าออกหมด ล้างถังพัก และเติมน้ำมันสังเคราะห์ใหม่ 20 ลิตร',
-        createdAt: '2026-11-08T15:00:00Z'
+        createdAt: '2026-10-08T15:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-08T15:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-08T15:00:00Z'
   },
 
   // 7. Fan Coil Unit (BS-19 / FCU260101) - Office
@@ -437,8 +437,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'แผ่น',
     replacementCycleDays: 90,
     cycleLabel: 'ทุก 3 เดือน (90 วัน)',
-    lastReplacedDate: '2026-11-09',
-    nextDueDate: '2027-02-07',
+    lastReplacedDate: '2026-10-09',
+    nextDueDate: '2027-01-07',
     status: 'normal',
     supplier: 'อามีน่า ประเทศไทย',
     unitCostEstimate: 350,
@@ -447,17 +447,17 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-19-01-1',
         bomItemId: 'bom-19-01',
-        replacedDate: '2026-11-09',
+        replacedDate: '2026-10-09',
         technician: 'ประสิทธิ์ วิศวกร',
         quantity: 2,
         reason: 'scheduled_pm',
         reasonLabel: 'ตามรอบบำรุงรักษาเชิงป้องกัน (PM)',
         notes: 'เปลี่ยนแผ่นฟิลเตอร์ใหม่ห้องผู้จัดการ และล้างแผงคอยล์เย็น',
-        createdAt: '2026-11-09T11:00:00Z'
+        createdAt: '2026-10-09T11:00:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-09T11:00:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-09T11:00:00Z'
   },
 
   // 8. Condensing Unit (BS-24 / CDU260101) - Office
@@ -476,8 +476,8 @@ export const initialBOMItems: MachineBOMItem[] = [
     unit: 'ตัว',
     replacementCycleDays: 365,
     cycleLabel: 'ทุก 1 ปี (365 วัน)',
-    lastReplacedDate: '2026-11-10',
-    nextDueDate: '2027-11-10',
+    lastReplacedDate: '2026-10-10',
+    nextDueDate: '2027-10-10',
     status: 'normal',
     supplier: 'สหพานิชย์ อิเล็กทริก',
     unitCostEstimate: 450,
@@ -486,16 +486,16 @@ export const initialBOMItems: MachineBOMItem[] = [
       {
         id: 'log-24-01-1',
         bomItemId: 'bom-24-01',
-        replacedDate: '2026-11-10',
+        replacedDate: '2026-10-10',
         technician: 'สมเกียรติ มั่นคง',
         quantity: 1,
         reason: 'breakdown',
         reasonLabel: 'ชำรุด/เสียหายกะทันหัน',
         notes: 'คอมเพรสเซอร์ไม่หมุน ตรวจพบแคปรันบวม ทำการเปลี่ยนแคปรันตัวใหม่',
-        createdAt: '2026-11-10T14:15:00Z'
+        createdAt: '2026-10-10T14:15:00Z'
       }
     ],
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-10T14:15:00Z'
+    createdAt: '2026-10-01T00:00:00Z',
+    updatedAt: '2026-10-10T14:15:00Z'
   }
 ];

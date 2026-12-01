@@ -60,7 +60,7 @@ export function createEmptyMonthSheet(
     month: safeMonth,
     items,
     days,
-    remarks: 'ตรวจเช็คตามเกณฑ์มาตรฐานการตรวจสอบประจำวัน KOCH ก่อนเริ่มงานทุกเช้า 08:00 น. (เริ่มต้นบันทึกข้อมูล พ.ย. 2569)',
+    remarks: 'ตรวจเช็คตามเกณฑ์มาตรฐานการตรวจสอบประจำวัน KOCH ก่อนเริ่มงานทุกเช้า 08:00 น. (เริ่มต้นบันทึกข้อมูล ต.ค. 2569)',
     approverName: 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน บางแสน BS)',
     approvedDate: `${safeMonth}-01`,
     formCode: 'FM-MN01-04 Rev.00 Date 19/10/2026',
@@ -69,17 +69,17 @@ export function createEmptyMonthSheet(
   };
 }
 
-// Generate seeded sheets starting from November 2026 (พฤศจิกายน พ.ศ. 2569)
+// Generate seeded sheets starting from October 2026 (ตุลาคม พ.ศ. 2569)
 export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
-  const currentMonth = DATA_START_MONTH_STR; // '2026-11'
+  const currentMonth = DATA_START_MONTH_STR; // '2026-10'
   
   return initialMachines.map((machine, mIdx) => {
     const sheet = createEmptyMonthSheet(machine.id, currentMonth);
     const items = sheet.items;
     
-    // Fill days 1 to 15 of November 2026 (2026-11-01 to 2026-11-15)
+    // Fill days 1 to 15 of October 2026 (2026-10-01 to 2026-10-15)
     for (let d = 1; d <= 15; d++) {
-      const dateObj = new Date(2026, 10, d); // Month 10 = November
+      const dateObj = new Date(2026, 9, d); // Month 9 = October
       const isSunday = dateObj.getDay() === 0;
 
       const results: Record<number, InspectionResult> = {};
@@ -89,16 +89,16 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
         if (isSunday) {
           results[it.no] = 'off'; // ■ ไม่ทำการตรวจ (วันหยุดประจำสัปดาห์)
         } else {
-          // On machine BS-01 (Slot) on Nov 5, item 3 (Upper Cutting) had abnormal check
-          // On machine BS-02 (Cutting) on Nov 10, item 6 had abnormal pneumatic pressure
+          // On machine BS-01 (Slot) on Oct 5, item 3 (Upper Cutting) had abnormal check
+          // On machine BS-02 (Cutting) on Oct 10, item 6 had abnormal pneumatic pressure
           if (machine.tagCode === 'BS-01' && d === 5 && it.no === 3) {
             results[it.no] = 'abnormal'; // X
-            ticketNos[it.no] = 'MN-202611-001';
-            it.repairTicketNo = 'MN-202611-001';
+            ticketNos[it.no] = 'MN-202610-001';
+            it.repairTicketNo = 'MN-202610-001';
           } else if (machine.tagCode === 'BS-02' && d === 10 && it.no === 6) {
             results[it.no] = 'abnormal'; // X
-            ticketNos[it.no] = 'MN-202611-003';
-            it.repairTicketNo = 'MN-202611-003';
+            ticketNos[it.no] = 'MN-202610-003';
+            it.repairTicketNo = 'MN-202610-003';
           } else {
             results[it.no] = 'pass'; // ✓
           }
@@ -112,9 +112,9 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
         inspectorName: isSunday ? '-' : (mIdx % 2 === 0 ? 'สมเกียรติ ม.' : 'วิเชียร ก.'),
         supervisorName: isSunday ? '-' : 'เกียรติศักดิ์ พ.',
         notes: (machine.tagCode === 'BS-01' && d === 5)
-          ? 'ตรวจพบ Upper Cutting หลวมคลอน แจ้งเปิดใบซ่อม MN-202611-001'
+          ? 'ตรวจพบ Upper Cutting หลวมคลอน แจ้งเปิดใบซ่อม MN-202610-001'
           : (machine.tagCode === 'BS-02' && d === 10)
-            ? 'ตรวจพบแรงดันลมตกเหลือ 3.5 Bar แจ้งเปิดใบซ่อม MN-202611-003'
+            ? 'ตรวจพบแรงดันลมตกเหลือ 3.5 Bar แจ้งเปิดใบซ่อม MN-202610-003'
             : ''
       };
     }

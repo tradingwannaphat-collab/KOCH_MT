@@ -5,6 +5,7 @@ import { generateInitialCheckSheets, createEmptyMonthSheet } from '../data/initi
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
 import {
+  DATA_START_MONTH_STR,
   clampMonthStrToStart,
   getDefaultInspectionMonth,
   sanitizeInspectionSheets
@@ -13,6 +14,7 @@ import {
 const CACHE_KEY_SHEETS = 'koch_inspection_sheets_cache_v2';
 const CACHE_KEY_SELECTED_MONTH = 'koch_inspections_selected_month';
 const CACHE_KEY_SELECTED_MACHINE = 'koch_inspections_selected_machine';
+const CACHE_KEY_PERIOD_VER = 'koch_data_start_period_ver';
 
 function buildSheetForMachineMonth(
   existingSheets: MachineMonthlyCheckSheet[],
@@ -70,9 +72,10 @@ function mergeSheetsById(
 export function useRealtimeInspections() {
   const [sheets, setSheets] = useState<MachineMonthlyCheckSheet[]>(() => {
     const cached = loadSyncCache<MachineMonthlyCheckSheet[]>(CACHE_KEY_SHEETS);
-    const cleaned = Array.isArray(cached) ? sanitizeInspectionSheets(cached) : [];
+    const seed = generateInitialCheckSheets();
+    const cleaned = Array.isArray(cached) ? sanitizeInspectionSheets(cached, seed) : [];
     if (cleaned.length > 0) return cleaned;
-    return generateInitialCheckSheets();
+    return seed;
   });
 
   const [selectedMachineId, setSelectedMachineIdState] = useState<string>(() => {
@@ -85,6 +88,12 @@ export function useRealtimeInspections() {
 
   const [selectedMonth, setSelectedMonthState] = useState<string>(() => {
     try {
+      const prevVer = localStorage.getItem(CACHE_KEY_PERIOD_VER);
+      if (prevVer !== DATA_START_MONTH_STR) {
+        localStorage.setItem(CACHE_KEY_PERIOD_VER, DATA_START_MONTH_STR);
+        localStorage.setItem(CACHE_KEY_SELECTED_MONTH, DATA_START_MONTH_STR);
+        return DATA_START_MONTH_STR;
+      }
       const saved = localStorage.getItem(CACHE_KEY_SELECTED_MONTH);
       if (saved && /^\d{4}-\d{2}$/.test(saved)) return clampMonthStrToStart(saved);
     } catch (e) {}
@@ -117,9 +126,10 @@ export function useRealtimeInspections() {
     let active = true;
     loadAsyncCache<MachineMonthlyCheckSheet[]>(CACHE_KEY_SHEETS).then((stored) => {
       if (!active) return;
-      const cleaned = Array.isArray(stored) ? sanitizeInspectionSheets(stored) : [];
+      const seed = generateInitialCheckSheets();
+      const cleaned = Array.isArray(stored) ? sanitizeInspectionSheets(stored, seed) : [];
       if (cleaned.length > 0 && !hasLocalMutationRef.current && !hasBackendSyncedRef.current) {
-        setSheets((prev) => sanitizeInspectionSheets(mergeSheetsById(prev, cleaned)));
+        setSheets((prev) => sanitizeInspectionSheets(mergeSheetsById(prev, cleaned), seed));
       }
     });
     return () => {
@@ -134,7 +144,7 @@ export function useRealtimeInspections() {
     }
   }, [sheets]);
 
-  // Ensure a sheet exists in state whenever user selects a new machine or month (e.g. 2026-11, 2027-01)
+  // Ensure a sheet exists in state whenever user selects a new machine or month (e.g. 2026-10, 2027-01)
   useEffect(() => {
     const safeMonth = clampMonthStrToStart(selectedMonth);
     setSheets((prev) => {

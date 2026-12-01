@@ -1,6 +1,6 @@
 import { ConditionReading } from '../types/pdm';
 
-// ข้อมูลตรวจวัดเชิงพยากรณ์ (PdM) เริ่มต้นตั้งแต่ พ.ย. 2569 (2026-11) เป็นต้นไป
+// ข้อมูลตรวจวัดเชิงพยากรณ์ (PdM) เริ่มต้นตั้งแต่ ต.ค. 2569 (2026-10) เป็นต้นไป
 export const initialPdmReadings: ConditionReading[] = [
   // BS-01 Slot (MA2312014) - Watch trend on Upper Cutting Shaft vibration & bearing temp
   {
@@ -8,7 +8,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-01',
     machineCode: 'MA2312014',
     machineName: 'Slot',
-    recordedAt: '2026-11-02 08:30',
+    recordedAt: '2026-10-02 08:30',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 2.1,
     temperatureC: 56,
@@ -17,14 +17,14 @@ export const initialPdmReadings: ConditionReading[] = [
     pressureBar: 6.1,
     noiseStatus: 'normal',
     oilCondition: 'clean',
-    notes: 'ค่าสั่นสะเทือนและอุณหภูมิลูกปืนเพลา Slot เริ่มต้นรอบ พ.ย. 2569 อยู่ในเกณฑ์ปกติ'
+    notes: 'ค่าสั่นสะเทือนและอุณหภูมิลูกปืนเพลา Slot เริ่มต้นรอบ ต.ค. 2569 อยู่ในเกณฑ์ปกติ'
   },
   {
     id: 'pdm-bs01-2',
     machineId: 'm-01',
     machineCode: 'MA2312014',
     machineName: 'Slot',
-    recordedAt: '2026-11-07 08:30',
+    recordedAt: '2026-10-07 08:30',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 2.7,
     temperatureC: 62,
@@ -40,7 +40,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-01',
     machineCode: 'MA2312014',
     machineName: 'Slot',
-    recordedAt: '2026-11-12 08:30',
+    recordedAt: '2026-10-12 08:30',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 3.5,
     temperatureC: 68,
@@ -58,7 +58,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-02',
     machineCode: 'MA2312001',
     machineName: 'Cutting',
-    recordedAt: '2026-11-04 09:00',
+    recordedAt: '2026-10-04 09:00',
     inspectorName: 'นายสมเกียรติ (ซ่อมบำรุง)',
     vibrationRms: 2.4,
     temperatureC: 58,
@@ -74,7 +74,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-02',
     machineCode: 'MA2312001',
     machineName: 'Cutting',
-    recordedAt: '2026-11-11 09:00',
+    recordedAt: '2026-10-11 09:00',
     inspectorName: 'นายสมเกียรติ (ซ่อมบำรุง)',
     vibrationRms: 1.6,
     temperatureC: 49,
@@ -92,7 +92,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-03',
     machineCode: 'MA2312005',
     machineName: 'Long way',
-    recordedAt: '2026-11-10 09:15',
+    recordedAt: '2026-10-10 09:15',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 1.4,
     temperatureC: 47,
@@ -110,7 +110,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-05',
     machineCode: 'MA2312006',
     machineName: 'Die Cut 1',
-    recordedAt: '2026-11-02 10:00',
+    recordedAt: '2026-10-02 10:00',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 2.6,
     temperatureC: 61,
@@ -119,14 +119,14 @@ export const initialPdmReadings: ConditionReading[] = [
     pressureBar: 6.0,
     noiseStatus: 'normal',
     oilCondition: 'clean',
-    notes: 'ตรวจติดตามรอบต้นเดือน พ.ย. 2569'
+    notes: 'ตรวจติดตามรอบต้นเดือน ต.ค. 2569'
   },
   {
     id: 'pdm-bs05-2',
     machineId: 'm-05',
     machineCode: 'MA2312006',
     machineName: 'Die Cut 1',
-    recordedAt: '2026-11-07 10:00',
+    recordedAt: '2026-10-07 10:00',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 3.9,
     temperatureC: 73,
@@ -142,7 +142,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-05',
     machineCode: 'MA2312006',
     machineName: 'Die Cut 1',
-    recordedAt: '2026-11-13 08:45',
+    recordedAt: '2026-10-13 08:45',
     inspectorName: 'นายประสิทธิ์ (PdM)',
     vibrationRms: 4.9,
     temperatureC: 82,
@@ -160,7 +160,7 @@ export const initialPdmReadings: ConditionReading[] = [
     machineId: 'm-09',
     machineCode: 'MA2312009',
     machineName: 'Flexo',
-    recordedAt: '2026-11-12 14:00',
+    recordedAt: '2026-10-12 14:00',
     inspectorName: 'นายเปา (ช่างไฟฟ้า)',
     vibrationRms: 2.9,
     temperatureC: 66,

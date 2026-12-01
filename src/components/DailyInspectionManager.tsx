@@ -407,7 +407,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
     }
   };
 
-  // Parse selectedMonth (clamped to start from 2026-11 / พ.ย. 2569 onwards)
+  // Parse selectedMonth (clamped to start from 2026-10 / ต.ค. 2569 onwards)
   const safeSelectedMonth = clampMonthStrToStart(selectedMonth || DATA_START_MONTH_STR);
   const [selectedYearStr, selectedMonthNumStr] = safeSelectedMonth.split('-');
   const currentYear = Math.max(DATA_START_YEAR, parseInt(selectedYearStr, 10) || DATA_START_YEAR);
@@ -749,7 +749,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
           </div>
         </div>
 
-        {/* 12 Months Navigation Pills Bar (เริ่มใช้งาน พ.ย. 2569 เป็นต้นไป) */}
+        {/* 12 Months Navigation Pills Bar (เริ่มใช้งาน ต.ค. 2569 เป็นต้นไป) */}
         <div>
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-12 gap-1.5">
             {THAI_MONTHS_LIST.map((m) => {
@@ -1564,7 +1564,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                           type="text"
                           value={it.repairTicketNo || ''}
                           onChange={(e) => handleUpdateItemField(idx, 'repairTicketNo', e.target.value)}
-                          placeholder="เช่น MN-202611-001"
+                          placeholder="เช่น MN-202610-001"
                           className="w-full text-[11px] font-mono bg-rose-50/40 border border-rose-200 rounded-lg px-2 py-1 text-rose-800 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
                         />
                       </div>
