@@ -11,6 +11,13 @@ import {
 import { KochLogo } from './KochLogo';
 import { PrintableInspectionDocument, PrintableInspectionDocumentHandle } from './PrintableInspectionDocument';
 import { Language, translations, SUPPORTED_LANGUAGES, DEFAULT_ITEMS_I18N } from '../i18n/translations';
+import {
+  DATA_START_YEAR,
+  DATA_START_MONTH_STR,
+  DATA_START_LABEL_TH,
+  clampMonthStrToStart,
+  isBeforeDataStartYearMonth
+} from '../utils/periodConfig';
 import { 
   ClipboardCheck, 
   Calendar, 
@@ -63,9 +70,7 @@ export const THAI_MONTHS_LIST: InspectionMonthInfo[] = [
 ];
 
 export const AVAILABLE_INSPECTION_YEARS = [
-  { year: 2024, thaiYear: 2567, label: 'พ.ศ. 2567 (2024)' },
-  { year: 2025, thaiYear: 2568, label: 'พ.ศ. 2568 (2025)' },
-  { year: 2026, thaiYear: 2569, label: 'พ.ศ. 2569 (2026)' },
+  { year: 2026, thaiYear: 2569, label: 'พ.ศ. 2569 (2026) — เริ่ม พ.ย.' },
   { year: 2027, thaiYear: 2570, label: 'พ.ศ. 2570 (2027) ★', highlighted: true },
   { year: 2028, thaiYear: 2571, label: 'พ.ศ. 2571 (2028) ★', highlighted: true },
   { year: 2029, thaiYear: 2572, label: 'พ.ศ. 2572 (2029)' },
@@ -402,23 +407,28 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
     }
   };
 
-  // Parse selectedMonth (e.g. "2027-01", "2028-12", "2026-10")
-  const [selectedYearStr, selectedMonthNumStr] = (selectedMonth || '2026-10').split('-');
-  const currentYear = parseInt(selectedYearStr, 10) || 2026;
+  // Parse selectedMonth (clamped to start from 2026-11 / พ.ย. 2569 onwards)
+  const safeSelectedMonth = clampMonthStrToStart(selectedMonth || DATA_START_MONTH_STR);
+  const [selectedYearStr, selectedMonthNumStr] = safeSelectedMonth.split('-');
+  const currentYear = Math.max(DATA_START_YEAR, parseInt(selectedYearStr, 10) || DATA_START_YEAR);
   const currentThaiYear = currentYear + 543;
-  const currentMonthNum = selectedMonthNumStr ? selectedMonthNumStr.padStart(2, '0') : '10';
+  const currentMonthNum = selectedMonthNumStr ? selectedMonthNumStr.padStart(2, '0') : '11';
   const currentMonthIndex = Math.max(0, Math.min(11, parseInt(currentMonthNum, 10) - 1));
-  const currentMonthInfo = THAI_MONTHS_LIST[currentMonthIndex] || THAI_MONTHS_LIST[9];
+  const currentMonthInfo = THAI_MONTHS_LIST[currentMonthIndex] || THAI_MONTHS_LIST[10];
 
   const handleSelectYear = (year: number) => {
-    onSelectMonth(`${year}-${currentMonthNum}`);
+    const safeYear = Math.max(DATA_START_YEAR, year);
+    onSelectMonth(clampMonthStrToStart(`${safeYear}-${currentMonthNum}`));
   };
 
   const handleSelectMonthNum = (monthNum: string) => {
-    onSelectMonth(`${currentYear}-${monthNum}`);
+    const mInt = parseInt(monthNum, 10);
+    if (isBeforeDataStartYearMonth(currentYear, mInt)) return;
+    onSelectMonth(clampMonthStrToStart(`${currentYear}-${monthNum}`));
   };
 
   const handlePrevYear = () => {
+    if (currentYear <= DATA_START_YEAR) return;
     handleSelectYear(currentYear - 1);
   };
 
@@ -667,14 +677,14 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
-                เลือกปี พ.ศ. 2570 - 2571 หรือทุกปี พร้อมแถบทางลัด 12 เดือน (ม.ค. - ธ.ค.)
+                เริ่มต้นเก็บข้อมูลตั้งแต่ {DATA_START_LABEL_TH} (2026) เป็นต้นไป • เลือกดูปี พ.ศ. 2569–2575 และแถบ 12 เดือน
               </p>
             </div>
           </div>
 
           {/* Year Switcher with Fast Pills & Stepper */}
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Quick Year Badges (specifically featuring 2570 and 2571) */}
+            {/* Quick Year Badges (specifically featuring 2569 onwards) */}
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
               {[
                 { y: 2026, ty: 2569, label: 'ปี 2569 (2026)' },
@@ -705,13 +715,14 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
               })}
             </div>
 
-            {/* Stepper + Full Year Dropdown (2567 - 2575) */}
+            {/* Stepper + Full Year Dropdown (2569 - 2575) */}
             <div className="flex items-center bg-slate-50 border border-slate-300 rounded-xl px-1.5 py-1">
               <button
                 type="button"
                 onClick={handlePrevYear}
-                className="p-1 hover:bg-slate-200 rounded text-slate-600 transition cursor-pointer"
-                title="ปีก่อนหน้า"
+                disabled={currentYear <= DATA_START_YEAR}
+                className="p-1 hover:bg-slate-200 rounded text-slate-600 transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                title={currentYear <= DATA_START_YEAR ? `ข้อมูลเริ่มต้นตั้งแต่ ${DATA_START_LABEL_TH}` : 'ปีก่อนหน้า'}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -738,33 +749,41 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
           </div>
         </div>
 
-        {/* 12 Months Navigation Pills Bar (มกราคม ถึง ธันวาคม) */}
+        {/* 12 Months Navigation Pills Bar (เริ่มใช้งาน พ.ย. 2569 เป็นต้นไป) */}
         <div>
           <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-12 gap-1.5">
             {THAI_MONTHS_LIST.map((m) => {
               const isSelected = m.num === currentMonthNum;
+              const isDisabled = isBeforeDataStartYearMonth(currentYear, parseInt(m.num, 10));
               return (
                 <button
                   key={m.num}
                   type="button"
+                  disabled={isDisabled}
                   onClick={() => handleSelectMonthNum(m.num)}
-                  className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl text-center transition cursor-pointer border ${
-                    isSelected
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-300'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300'
+                  className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl text-center transition border ${
+                    isDisabled
+                      ? 'bg-slate-100/70 text-slate-300 border-slate-100 cursor-not-allowed opacity-60'
+                      : isSelected
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-300 cursor-pointer'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-300 cursor-pointer'
                   }`}
-                  title={`เดือน ${m.thaiName} (${m.enName})`}
+                  title={
+                    isDisabled
+                      ? `ก่อนเริ่มเก็บข้อมูล (ระบบเริ่มเก็บข้อมูลตั้งแต่ ${DATA_START_LABEL_TH} เป็นต้นไป)`
+                      : `เดือน ${m.thaiName} (${m.enName})`
+                  }
                 >
-                  <span className={`text-[10px] font-mono leading-none ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                  <span className={`text-[10px] font-mono leading-none ${isDisabled ? 'text-slate-300' : isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
                     {m.num}
                   </span>
                   <span className="text-xs font-bold mt-0.5">
                     {m.shortName}
                   </span>
                   <span className={`text-[9px] truncate max-w-full hidden lg:block leading-none mt-0.5 ${
-                    isSelected ? 'text-blue-100' : 'text-slate-400'
+                    isDisabled ? 'text-slate-300' : isSelected ? 'text-blue-100' : 'text-slate-400'
                   }`}>
-                    {m.thaiName}
+                    {isDisabled ? 'ยังไม่เริ่ม' : m.thaiName}
                   </span>
                 </button>
               );
@@ -1545,7 +1564,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                           type="text"
                           value={it.repairTicketNo || ''}
                           onChange={(e) => handleUpdateItemField(idx, 'repairTicketNo', e.target.value)}
-                          placeholder="เช่น MN-202610-001"
+                          placeholder="เช่น MN-202611-001"
                           className="w-full text-[11px] font-mono bg-rose-50/40 border border-rose-200 rounded-lg px-2 py-1 text-rose-800 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
                         />
                       </div>

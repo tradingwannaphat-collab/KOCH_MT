@@ -3,6 +3,7 @@ import { SparePartItemMaster, StockTransaction } from '../types/sparePart';
 import { initialSpareParts, initialStockTransactions } from '../data/initialSpareParts';
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
+import { sanitizeSpareParts, sanitizeStockTransactions } from '../utils/periodConfig';
 
 const CACHE_KEY_PARTS = 'koch_spare_parts_cache_v2';
 const CACHE_KEY_TX = 'koch_stock_tx_cache_v2';
@@ -10,12 +11,12 @@ const CACHE_KEY_TX = 'koch_stock_tx_cache_v2';
 export function useRealtimeSpareParts() {
   const [spareParts, setSpareParts] = useState<SparePartItemMaster[]>(() => {
     const cached = loadSyncCache<SparePartItemMaster[]>(CACHE_KEY_PARTS);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return sanitizeSpareParts(cached, initialSpareParts);
     return initialSpareParts;
   });
   const [transactions, setTransactions] = useState<StockTransaction[]>(() => {
     const cached = loadSyncCache<StockTransaction[]>(CACHE_KEY_TX);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return sanitizeStockTransactions(cached, initialStockTransactions);
     return initialStockTransactions;
   });
   const [loading, setLoading] = useState(false);
@@ -34,7 +35,7 @@ export function useRealtimeSpareParts() {
         !hasLocalMutationRef.current &&
         !hasBackendSyncedRef.current
       ) {
-        setSpareParts(stored);
+        setSpareParts(sanitizeSpareParts(stored, initialSpareParts));
       }
     });
     loadAsyncCache<StockTransaction[]>(CACHE_KEY_TX).then((stored) => {
@@ -45,7 +46,7 @@ export function useRealtimeSpareParts() {
         !hasLocalMutationRef.current &&
         !hasBackendSyncedRef.current
       ) {
-        setTransactions(stored);
+        setTransactions(sanitizeStockTransactions(stored, initialStockTransactions));
       }
     });
     return () => {
@@ -74,12 +75,14 @@ export function useRealtimeSpareParts() {
       if (apiRes.ok && apiRes.data) {
         hasBackendSyncedRef.current = true;
         if (apiRes.data.spareParts) {
-          setSpareParts(apiRes.data.spareParts);
-          savePersistentCache(CACHE_KEY_PARTS, apiRes.data.spareParts, true);
+          const cleanedParts = sanitizeSpareParts(apiRes.data.spareParts, initialSpareParts);
+          setSpareParts(cleanedParts);
+          savePersistentCache(CACHE_KEY_PARTS, cleanedParts, true);
         }
         if (apiRes.data.transactions) {
-          setTransactions(apiRes.data.transactions);
-          savePersistentCache(CACHE_KEY_TX, apiRes.data.transactions, true);
+          const cleanedTx = sanitizeStockTransactions(apiRes.data.transactions, initialStockTransactions);
+          setTransactions(cleanedTx);
+          savePersistentCache(CACHE_KEY_TX, cleanedTx, true);
         }
       }
     } catch (err) {
@@ -145,12 +148,14 @@ export function useRealtimeSpareParts() {
         try {
           const data = JSON.parse(event.data);
           if (data.spareParts) {
-            setSpareParts(data.spareParts);
-            savePersistentCache(CACHE_KEY_PARTS, data.spareParts, true);
+            const cleanedParts = sanitizeSpareParts(data.spareParts, initialSpareParts);
+            setSpareParts(cleanedParts);
+            savePersistentCache(CACHE_KEY_PARTS, cleanedParts, true);
           }
           if (data.stockTransactions) {
-            setTransactions(data.stockTransactions);
-            savePersistentCache(CACHE_KEY_TX, data.stockTransactions, true);
+            const cleanedTx = sanitizeStockTransactions(data.stockTransactions, initialStockTransactions);
+            setTransactions(cleanedTx);
+            savePersistentCache(CACHE_KEY_TX, cleanedTx, true);
           }
         } catch (err) {
           console.error('Error parsing data_reset in spare parts hook', err);

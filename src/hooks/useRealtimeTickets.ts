@@ -5,6 +5,7 @@ import { initialTickets } from '../data/initialTickets';
 import { safeApiCall } from '../utils/apiClient';
 
 import { savePersistentCache, loadSyncCache, loadAsyncCache, idbDelete } from '../utils/clientStorage';
+import { sanitizeTickets, clampDateStrToStart } from '../utils/periodConfig';
 
 // Simple sound synthesis for notifications on real-time events
 function playNotificationSound(type: 'new' | 'update' = 'update') {
@@ -44,7 +45,7 @@ const CACHE_KEY_MACHINES = 'koch_machines_cache_v2';
 export function useRealtimeTickets() {
   const [tickets, setTickets] = useState<MaintenanceTicket[]>(() => {
     const cached = loadSyncCache<MaintenanceTicket[]>(CACHE_KEY_TICKETS);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return sanitizeTickets(cached, initialTickets);
     return initialTickets;
   });
 
@@ -80,7 +81,7 @@ export function useRealtimeTickets() {
         !hasLocalTicketsMutationRef.current &&
         !hasBackendTicketsSyncedRef.current
       ) {
-        setTickets(stored);
+        setTickets(sanitizeTickets(stored, initialTickets));
       }
     });
     loadAsyncCache<MachineAsset[]>(CACHE_KEY_MACHINES).then((stored) => {
@@ -120,8 +121,9 @@ export function useRealtimeTickets() {
       if (apiRes.ok && apiRes.data?.tickets && apiRes.data.tickets.length > 0) {
         hasBackendTicketsSyncedRef.current = true;
         isStaticHostRef.current = false;
-        setTickets(apiRes.data.tickets);
-        savePersistentCache(CACHE_KEY_TICKETS, apiRes.data.tickets, true);
+        const cleaned = sanitizeTickets(apiRes.data.tickets, initialTickets);
+        setTickets(cleaned);
+        savePersistentCache(CACHE_KEY_TICKETS, cleaned, true);
       } else if (!apiRes.ok) {
         isStaticHostRef.current = true;
       }
@@ -249,9 +251,9 @@ export function useRealtimeTickets() {
         try {
           const data = JSON.parse(event.data);
           if (Array.isArray(data)) {
-            setTickets(data);
+            setTickets(sanitizeTickets(data, initialTickets));
           } else {
-            if (data.tickets) setTickets(data.tickets);
+            if (data.tickets) setTickets(sanitizeTickets(data.tickets, initialTickets));
             if (data.machines) setMachines(data.machines);
           }
         } catch (err) {
@@ -299,14 +301,16 @@ export function useRealtimeTickets() {
       const day = String(now.getDate()).padStart(2, '0');
       const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const count = (tickets.length + 1).toString().padStart(3, '0');
-      const ticketNo = `MN-${year}${month}-${count}`;
+      const safeDate = clampDateStrToStart(ticketData.requestDate || `${year}-${month}-${day}`);
+      const [safeYear, safeMonth] = safeDate.split('-');
+      const ticketNo = `MN-${safeYear}${safeMonth}-${count}`;
       const id = `ticket-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
       const newTicket: MaintenanceTicket = {
         id,
         ticketNo,
         formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
-        requestDate: ticketData.requestDate || `${year}-${month}-${day}`,
+        requestDate: safeDate,
         requestTime: ticketData.requestTime || timeStr,
         requesterName: ticketData.requesterName || '',
         department: ticketData.department || 'ฝ่ายผลิต',
@@ -643,7 +647,8 @@ export function useRealtimeTickets() {
         'koch_spare_parts_cache_v2',
         'koch_stock_tx_cache_v2',
         'koch_pm_plans_2026',
-        'koch_pm_plans_2027'
+        'koch_pm_plans_2027',
+        'koch_pdm_readings_cache_v1'
       ];
       await Promise.all(allCacheKeys.map((k) => idbDelete(k)));
       for (const k of allCacheKeys) {

@@ -3,13 +3,14 @@ import { ConditionReading } from '../types/pdm';
 import { initialPdmReadings } from '../data/initialPdmReadings';
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
+import { sanitizePdmReadings } from '../utils/periodConfig';
 
 export const CACHE_KEY_PDM = 'koch_pdm_readings_cache_v1';
 
 export function usePredictiveMaintenance() {
   const [readings, setReadings] = useState<ConditionReading[]>(() => {
     const cached = loadSyncCache<ConditionReading[]>(CACHE_KEY_PDM);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return sanitizePdmReadings(cached, initialPdmReadings);
     return initialPdmReadings;
   });
 
@@ -27,7 +28,7 @@ export function usePredictiveMaintenance() {
         !hasLocalMutationRef.current &&
         !hasBackendSyncedRef.current
       ) {
-        setReadings(stored);
+        setReadings(sanitizePdmReadings(stored, initialPdmReadings));
       }
     });
     return () => {
@@ -48,7 +49,7 @@ export function usePredictiveMaintenance() {
       const restored = e?.detail?.pdmReadings;
       if (Array.isArray(restored) && restored.length > 0) {
         hasLocalMutationRef.current = true;
-        setReadings(restored);
+        setReadings(sanitizePdmReadings(restored, initialPdmReadings));
       }
     };
     window.addEventListener('koch_data_restored', handleRestored);
@@ -61,8 +62,9 @@ export function usePredictiveMaintenance() {
       const apiRes = await safeApiCall<{ success: boolean; pdmReadings?: ConditionReading[] }>('/api/pdm-readings');
       if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.pdmReadings) && apiRes.data.pdmReadings.length > 0) {
         hasBackendSyncedRef.current = true;
-        setReadings(apiRes.data.pdmReadings);
-        savePersistentCache(CACHE_KEY_PDM, apiRes.data.pdmReadings, true);
+        const cleaned = sanitizePdmReadings(apiRes.data.pdmReadings, initialPdmReadings);
+        setReadings(cleaned);
+        savePersistentCache(CACHE_KEY_PDM, cleaned, true);
       }
     } catch (err) {
       // Offline / static host mode: IndexedDB handles durability cleanly

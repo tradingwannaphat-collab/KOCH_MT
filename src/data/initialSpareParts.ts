@@ -1,5 +1,6 @@
 import { SparePartItemMaster, StockTransaction } from '../types/sparePart';
 
+// ข้อมูลคลังสแปร์พาร์ทและประวัติรับ-เบิกอะไหล่ — เริ่มต้นข้อมูลตั้งแต่ พ.ย. 2569 (2026-11) เป็นต้นไป
 export const initialSpareParts: SparePartItemMaster[] = [
   // 1. ใบมีด / Cutting Blades
   {
@@ -21,10 +22,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
     notes: 'สำหรับเซาะร่องกล่อง 3 ชั้น และ 5 ชั้น',
-    lastRestockedDate: '2026-09-15',
-    lastUsedDate: '2026-10-10',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-10T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-05',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-05T00:00:00Z'
   },
   {
     id: 'sp-02',
@@ -45,10 +46,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'low_stock',
     imageUrl: 'https://images.unsplash.com/photo-1504917599217-d4dc5ebe6122?auto=format&fit=crop&w=400&q=80',
     notes: 'คมตัดไร้ครีบ ต้องระวังการกระแทก แนะนำสั่งเพิ่ม',
-    lastRestockedDate: '2026-08-20',
-    lastUsedDate: '2026-10-22',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-22T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-08',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-08T00:00:00Z'
   },
   {
     id: 'sp-03',
@@ -69,10 +70,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'low_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=400&q=80',
     notes: 'ใช้กับเครื่องตัดแผ่นกระดาษหลักไลน์ผลิต',
-    lastRestockedDate: '2026-07-10',
-    lastUsedDate: '2026-09-05',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-09-05T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-03',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-03T00:00:00Z'
   },
 
   // 2. ลูกปืน / Bearings
@@ -95,10 +96,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=400&q=80',
     notes: 'สแตนดาร์ดแบริ่งเพลาขับและโรลเลอร์ลูกฟูก',
-    lastRestockedDate: '2026-10-01',
-    lastUsedDate: '2026-10-18',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-18T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-06',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-06T00:00:00Z'
   },
   {
     id: 'sp-05',
@@ -119,10 +120,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092334651-ddf26d9a09d0?auto=format&fit=crop&w=400&q=80',
     notes: 'ทนความเร็วรอบสูงและแรงสั่นสะเทือน',
-    lastRestockedDate: '2026-09-12',
-    lastUsedDate: '2026-10-02',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-02T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-04',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-04T00:00:00Z'
   },
   {
     id: 'sp-06',
@@ -142,11 +143,11 @@ export const initialSpareParts: SparePartItemMaster[] = [
     leadTimeDays: 4,
     status: 'out_of_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
-    notes: 'หมดสต๊อก! อยู่ระหว่างสั่งซื้อ PO-2610-044',
-    lastRestockedDate: '2026-06-25',
-    lastUsedDate: '2026-10-25',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-25T00:00:00Z'
+    notes: 'หมดสต๊อก! อยู่ระหว่างสั่งซื้อ PO-2611-044',
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-11',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-11T00:00:00Z'
   },
 
   // 3. สายพาน / Belts
@@ -169,10 +170,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&w=400&q=80',
     notes: 'ใช้กับปั๊มลมและมอเตอร์ขับ Slot',
-    lastRestockedDate: '2026-10-05',
-    lastUsedDate: '2026-10-20',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-20T00:00:00Z'
+    lastRestockedDate: '2026-11-02',
+    lastUsedDate: '2026-11-05',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-05T00:00:00Z'
   },
   {
     id: 'sp-08',
@@ -193,10 +194,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&w=400&q=80',
     notes: 'ป้องกันการลื่นไถลและคงระยะฟีดกระดาษแม่นยำ',
-    lastRestockedDate: '2026-08-15',
-    lastUsedDate: '2026-09-28',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-09-28T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-07',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-07T00:00:00Z'
   },
 
   // 4. ไฟฟ้า / เซนเซอร์ / Electrical & Sensors
@@ -219,10 +220,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
     notes: 'ใช้ตรวจตำแหน่งขอบกระดาษในระบบป้อนแผ่นอัตโนมัติ',
-    lastRestockedDate: '2026-09-01',
-    lastUsedDate: '2026-10-14',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-14T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-06',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-06T00:00:00Z'
   },
   {
     id: 'sp-10',
@@ -243,10 +244,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092334651-ddf26d9a09d0?auto=format&fit=crop&w=400&q=80',
     notes: 'สำหรับสตาร์ทเตอร์มอเตอร์ 3Phase 380V',
-    lastRestockedDate: '2026-07-20',
-    lastUsedDate: '2026-08-30',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-08-30T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-04',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-04T00:00:00Z'
   },
   {
     id: 'sp-11',
@@ -267,10 +268,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
     notes: 'แก้ปัญหามอเตอร์พัดลมคอยล์เย็น office ไม่หมุน / หมุนช้า',
-    lastRestockedDate: '2026-10-10',
-    lastUsedDate: '2026-10-24',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-24T00:00:00Z'
+    lastRestockedDate: '2026-11-02',
+    lastUsedDate: '2026-11-10',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-10T00:00:00Z'
   },
 
   // 5. นิวเมติกส์ / ระบบลม / Pneumatic
@@ -293,10 +294,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'low_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=400&q=80',
     notes: 'คอยล์ 24VDC ใช้กับระบบยกแผ่นและกระบอกลมก้ามปู',
-    lastRestockedDate: '2026-08-05',
-    lastUsedDate: '2026-10-28',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-28T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-10',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-10T00:00:00Z'
   },
   {
     id: 'sp-13',
@@ -317,10 +318,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
     notes: 'มีซีลโอริงอะไหล่สำรองในชุด',
-    lastRestockedDate: '2026-06-15',
-    lastUsedDate: '2026-09-18',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-09-18T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-05',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-05T00:00:00Z'
   },
 
   // 6. ลูกกลิ้งยาง / ยางดึงกระดาษ / Roller Rubber
@@ -343,10 +344,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092334651-ddf26d9a09d0?auto=format&fit=crop&w=400&q=80',
     notes: 'อะไหล่เปลี่ยนประจำเมื่อผิวยางลื่นหรือสึกหรอ',
-    lastRestockedDate: '2026-10-01',
-    lastUsedDate: '2026-10-15',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-15T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-07',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-07T00:00:00Z'
   },
 
   // 7. น้ำมันหล่อลื่น / เคมีภัณฑ์ / Lubricants
@@ -369,10 +370,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092580497-e0d23cbdf1dc?auto=format&fit=crop&w=400&q=80',
     notes: 'สำหรับรอบเปลี่ยนถ่ายน้ำมันห้องเกียร์ 180 วัน',
-    lastRestockedDate: '2026-09-01',
-    lastUsedDate: '2026-09-25',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-09-25T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-08',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-08T00:00:00Z'
   },
   {
     id: 'sp-16',
@@ -393,10 +394,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=400&q=80',
     notes: 'สำหรับช่างซ่อมบำรุงอัดจาระบีตามรอบตรวจประจำเดือน',
-    lastRestockedDate: '2026-10-12',
-    lastUsedDate: '2026-10-26',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-26T00:00:00Z'
+    lastRestockedDate: '2026-11-02',
+    lastUsedDate: '2026-11-11',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-11T00:00:00Z'
   },
 
   // 8. ฟิลเตอร์ / แผ่นกรอง / Filters
@@ -419,10 +420,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80',
     notes: 'ถอดล้างน้ำได้ หรือสลับเปลี่ยนชุดสำรองทันที',
-    lastRestockedDate: '2026-09-18',
-    lastUsedDate: '2026-10-15',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-10-15T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-09',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-09T00:00:00Z'
   },
   {
     id: 'sp-18',
@@ -443,10 +444,10 @@ export const initialSpareParts: SparePartItemMaster[] = [
     status: 'in_stock',
     imageUrl: 'https://images.unsplash.com/photo-1581092335397-9583fe92d232?auto=format&fit=crop&w=400&q=80',
     notes: 'เปลี่ยนทุก 2,000 ชั่วโมงการทำงานของปั๊มลมหลัก',
-    lastRestockedDate: '2026-07-15',
-    lastUsedDate: '2026-09-02',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-09-02T00:00:00Z'
+    lastRestockedDate: '2026-11-01',
+    lastUsedDate: '2026-11-08',
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-08T00:00:00Z'
   }
 ];
 
@@ -459,12 +460,12 @@ export const initialStockTransactions: StockTransaction[] = [
     type: 'out',
     quantity: 4,
     balanceAfter: 8,
-    date: '2026-10-10',
+    date: '2026-11-05',
     time: '14:20',
-    referenceTicketNo: 'MN-202610-001',
+    referenceTicketNo: 'MN-202611-001',
     machineCode: 'MA2312014',
     operator: 'สมเกียรติ มั่นคง (ช่างเทคนิค)',
-    notes: 'เบิกเปลี่ยนใบมีดเซาะร่อง Slot หลังสึกหรอตามรอบ PM'
+    notes: 'เบิกเปลี่ยนใบมีดเซาะร่อง Slot รอบ PM พ.ย. 2569'
   },
   {
     id: 'tx-02',
@@ -474,9 +475,9 @@ export const initialStockTransactions: StockTransaction[] = [
     type: 'out',
     quantity: 2,
     balanceAfter: 14,
-    date: '2026-10-18',
+    date: '2026-11-06',
     time: '09:30',
-    referenceTicketNo: 'PM-202610-18',
+    referenceTicketNo: 'PM-202611-06',
     machineCode: 'MA2312001',
     operator: 'สุรศักดิ์ โชคชัย (ช่างกล)',
     notes: 'เปลี่ยนลูกปืนเพลาส่งกำลังเครื่อง Cutting'
@@ -489,10 +490,10 @@ export const initialStockTransactions: StockTransaction[] = [
     type: 'in',
     quantity: 10,
     balanceAfter: 16,
-    date: '2026-10-01',
+    date: '2026-11-01',
     time: '11:15',
     operator: 'วิชัย สโตร์เกอร์แมน',
-    notes: 'รับของเข้าสต๊อกตามใบสั่งซื้อ PO-2610-012'
+    notes: 'รับของเข้าสต๊อกตามใบสั่งซื้อ PO-2611-012'
   },
   {
     id: 'tx-04',
@@ -502,9 +503,9 @@ export const initialStockTransactions: StockTransaction[] = [
     type: 'out',
     quantity: 1,
     balanceAfter: 7,
-    date: '2026-10-24',
+    date: '2026-11-10',
     time: '15:45',
-    referenceTicketNo: 'AC-202610-24',
+    referenceTicketNo: 'AC-202611-10',
     machineCode: 'FCU260101',
     operator: 'ณัฐพงษ์ ซ่อมบำรุง',
     notes: 'เปลี่ยนแคปรันมอเตอร์แอร์ Amena ออฟฟิศห้องผู้จัดการ'

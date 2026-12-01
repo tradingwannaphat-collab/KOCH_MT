@@ -25,6 +25,7 @@ import { initialSpareParts } from '../data/initialSpareParts';
 import { getStatusText, getStatusColor, getUrgencyInfo, getRootCauseText } from '../hooks/useRealtimeTickets';
 import { SignaturePad } from './SignaturePad';
 import { compressImageFile } from '../utils/imageCompressor';
+import { DATA_START_DATE_STR, clampDateStrToStart } from '../utils/periodConfig';
 
 interface TicketDetailModalProps {
   ticket: MaintenanceTicket;
@@ -1013,8 +1014,9 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                     <div className="flex gap-2">
                       <input
                         type="date"
+                        min={DATA_START_DATE_STR}
                         value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={(e) => setStartDate(e.target.value ? clampDateStrToStart(e.target.value) : '')}
                         className="text-xs bg-white border border-slate-200 rounded-lg p-2 flex-1"
                       />
                       <input
@@ -1031,8 +1033,9 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                     <div className="flex gap-2">
                       <input
                         type="date"
+                        min={DATA_START_DATE_STR}
                         value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={(e) => setEndDate(e.target.value ? clampDateStrToStart(e.target.value) : '')}
                         className="text-xs bg-white border border-slate-200 rounded-lg p-2 flex-1"
                       />
                       <input

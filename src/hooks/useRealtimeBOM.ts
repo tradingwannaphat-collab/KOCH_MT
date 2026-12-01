@@ -3,13 +3,14 @@ import { MachineBOMItem, BOMChangeLog, ReplacementReason } from '../types/bom';
 import { initialBOMItems } from '../data/initialBOM';
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
+import { sanitizeBOMItems } from '../utils/periodConfig';
 
 const CACHE_KEY_BOM = 'koch_bom_items_cache_v2';
 
 export function useRealtimeBOM() {
   const [bomItems, setBomItems] = useState<MachineBOMItem[]>(() => {
     const cached = loadSyncCache<MachineBOMItem[]>(CACHE_KEY_BOM);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (Array.isArray(cached) && cached.length > 0) return sanitizeBOMItems(cached, initialBOMItems);
     return initialBOMItems;
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -28,7 +29,7 @@ export function useRealtimeBOM() {
         !hasLocalMutationRef.current &&
         !hasBackendSyncedRef.current
       ) {
-        setBomItems(stored);
+        setBomItems(sanitizeBOMItems(stored, initialBOMItems));
       }
     });
     return () => {
@@ -47,8 +48,9 @@ export function useRealtimeBOM() {
       const apiRes = await safeApiCall<{ success: boolean; bomItems?: MachineBOMItem[] }>('/api/bom');
       if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.bomItems)) {
         hasBackendSyncedRef.current = true;
-        setBomItems(apiRes.data.bomItems);
-        savePersistentCache(CACHE_KEY_BOM, apiRes.data.bomItems, true);
+        const cleaned = sanitizeBOMItems(apiRes.data.bomItems, initialBOMItems);
+        setBomItems(cleaned);
+        savePersistentCache(CACHE_KEY_BOM, cleaned, true);
       }
     } catch (err: any) {
       console.warn('Failed to load BOM items from server:', err);
@@ -105,8 +107,9 @@ export function useRealtimeBOM() {
         try {
           const { bomItems: resetItems } = JSON.parse(e.data);
           if (Array.isArray(resetItems)) {
-            setBomItems(resetItems);
-            savePersistentCache(CACHE_KEY_BOM, resetItems, true);
+            const cleaned = sanitizeBOMItems(resetItems, initialBOMItems);
+            setBomItems(cleaned);
+            savePersistentCache(CACHE_KEY_BOM, cleaned, true);
           }
         } catch (err) {}
       });

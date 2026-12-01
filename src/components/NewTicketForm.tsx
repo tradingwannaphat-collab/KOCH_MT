@@ -31,6 +31,7 @@ import { CameraQrScannerModal } from './CameraQrScannerModal';
 import { safeApiCall } from '../utils/apiClient';
 import { compressImageFile } from '../utils/imageCompressor';
 import { decodeQrFromImageFile, matchMachineFromQrText, QrMatchResult } from '../utils/qrScanner';
+import { DATA_START_DATE_STR, clampDateStrToStart } from '../utils/periodConfig';
 
 interface NewTicketFormProps {
   onSubmit: (ticketData: Partial<MaintenanceTicket>) => Promise<{ success: boolean; ticket?: MaintenanceTicket; message?: string }>;
@@ -50,7 +51,7 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
   onCreateMachine
 }) => {
   const now = new Date();
-  const currentDate = now.toISOString().split('T')[0];
+  const currentDate = clampDateStrToStart(now.toISOString().split('T')[0]);
   const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   const [requesterName, setRequesterName] = useState('');
@@ -360,8 +361,9 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
             </label>
             <input
               type="date"
+              min={DATA_START_DATE_STR}
               value={requestDate}
-              onChange={(e) => setRequestDate(e.target.value)}
+              onChange={(e) => setRequestDate(clampDateStrToStart(e.target.value))}
               className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-800"
               required
             />

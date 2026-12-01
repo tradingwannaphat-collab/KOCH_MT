@@ -6,6 +6,15 @@ import { initialSpareParts, initialStockTransactions } from '../data/initialSpar
 import { generateInitialAnnualPMPlans } from '../data/initialPMPlans';
 import { initialPdmReadings } from '../data/initialPdmReadings';
 import { loadAsyncCache, savePersistentCache } from './clientStorage';
+import {
+  sanitizeTickets,
+  sanitizeInspectionSheets,
+  sanitizeBOMItems,
+  sanitizeSpareParts,
+  sanitizeStockTransactions,
+  sanitizePMPlans,
+  sanitizePdmReadings
+} from './periodConfig';
 
 export const CACHE_KEYS = {
   TICKETS: 'koch_tickets_cache_v2',
@@ -125,35 +134,51 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
     return { success: false, message: 'ข้อมูลในไฟล์ว่างเปล่าหรือไม่ถูกต้อง' };
   }
 
-  // 1. Store into IndexedDB + localStorage and wait for all IndexedDB writes to commit
+  // 1. Store into IndexedDB + localStorage (sanitized to start from Nov 2026 onwards)
   try {
     const tasks: Promise<void>[] = [];
     if (Array.isArray(parsed.tickets) && parsed.tickets.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.TICKETS, parsed.tickets, true));
+      tasks.push(savePersistentCache(CACHE_KEYS.TICKETS, sanitizeTickets(parsed.tickets, initialTickets), true));
     }
     if (Array.isArray(parsed.machines) && parsed.machines.length > 0) {
       tasks.push(savePersistentCache(CACHE_KEYS.MACHINES, parsed.machines, true));
     }
     if (Array.isArray(parsed.inspections) && parsed.inspections.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.INSPECTIONS, parsed.inspections, true));
+      const cleanedInsp = sanitizeInspectionSheets(parsed.inspections);
+      tasks.push(
+        savePersistentCache(
+          CACHE_KEYS.INSPECTIONS,
+          cleanedInsp.length > 0 ? cleanedInsp : generateInitialCheckSheets(),
+          true
+        )
+      );
     }
     if (Array.isArray(parsed.bomItems) && parsed.bomItems.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.BOM, parsed.bomItems, true));
+      tasks.push(savePersistentCache(CACHE_KEYS.BOM, sanitizeBOMItems(parsed.bomItems, initialBOMItems), true));
     }
     if (Array.isArray(parsed.spareParts) && parsed.spareParts.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.SPARE_PARTS, parsed.spareParts, true));
+      tasks.push(savePersistentCache(CACHE_KEYS.SPARE_PARTS, sanitizeSpareParts(parsed.spareParts, initialSpareParts), true));
     }
     if (Array.isArray(parsed.stockTransactions) && parsed.stockTransactions.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.STOCK_TX, parsed.stockTransactions, true));
+      tasks.push(
+        savePersistentCache(
+          CACHE_KEYS.STOCK_TX,
+          sanitizeStockTransactions(parsed.stockTransactions, initialStockTransactions),
+          true
+        )
+      );
     }
     if (Array.isArray(parsed.pmPlans) && parsed.pmPlans.length > 0) {
-      const p26 = parsed.pmPlans.filter((p: any) => p.year === 2026);
-      const p27 = parsed.pmPlans.filter((p: any) => p.year === 2027);
+      const cleanedPM = sanitizePMPlans(parsed.pmPlans);
+      const p26 = cleanedPM.filter((p: any) => p.year === 2026);
+      const p27 = cleanedPM.filter((p: any) => p.year === 2027);
       if (p26.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2026, p26, true));
       if (p27.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2027, p27, true));
     }
     if (Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0) {
-      tasks.push(savePersistentCache(CACHE_KEYS.PDM_READINGS, parsed.pdmReadings, true));
+      tasks.push(
+        savePersistentCache(CACHE_KEYS.PDM_READINGS, sanitizePdmReadings(parsed.pdmReadings, initialPdmReadings), true)
+      );
     }
     await Promise.all(tasks);
   } catch (e) {

@@ -30,6 +30,7 @@ import { MachineAsset } from '../types/ticket';
 import { compressImageFile } from '../utils/imageCompressor';
 import { KochLogo } from './KochLogo';
 import { exportElementToPdf } from '../utils/pdfExport';
+import { DATA_START_DATE_STR, clampDateStrToStart } from '../utils/periodConfig';
 
 interface MachineBOMManagerProps {
   bomItems: MachineBOMItem[];
@@ -74,7 +75,7 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
 
   // Modal: Record Replacement
   const [replacingItem, setReplacingItem] = useState<MachineBOMItem | null>(null);
-  const [replaceDate, setReplaceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [replaceDate, setReplaceDate] = useState(() => clampDateStrToStart(new Date().toISOString().split('T')[0]));
   const [replaceTech, setReplaceTech] = useState('สมเกียรติ มั่นคง');
   const [replaceQty, setReplaceQty] = useState(1);
   const [replaceReason, setReplaceReason] = useState<ReplacementReason>('scheduled_pm');
@@ -93,7 +94,7 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
   const [newUnit, setNewUnit] = useState('ชิ้น');
   const [newCycleDays, setNewCycleDays] = useState(180);
   const [newCycleLabel, setNewCycleLabel] = useState('ทุก 6 เดือน');
-  const [newLastDate, setNewLastDate] = useState(new Date().toISOString().split('T')[0]);
+  const [newLastDate, setNewLastDate] = useState(() => clampDateStrToStart(new Date().toISOString().split('T')[0]));
   const [newSupplier, setNewSupplier] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [isSubmittingNew, setIsSubmittingNew] = useState(false);
@@ -661,8 +662,9 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
                   </label>
                   <input
                     type="date"
+                    min={DATA_START_DATE_STR}
                     value={replaceDate}
-                    onChange={(e) => setReplaceDate(e.target.value)}
+                    onChange={(e) => setReplaceDate(clampDateStrToStart(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono font-bold text-slate-800"
                     required
                   />
@@ -952,8 +954,9 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
                   </label>
                   <input
                     type="date"
+                    min={DATA_START_DATE_STR}
                     value={newLastDate}
-                    onChange={(e) => setNewLastDate(e.target.value)}
+                    onChange={(e) => setNewLastDate(clampDateStrToStart(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 text-slate-800 font-mono"
                   />
                 </div>

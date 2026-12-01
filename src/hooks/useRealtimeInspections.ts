@@ -4,6 +4,11 @@ import { initialMachines } from '../data/initialMachines';
 import { generateInitialCheckSheets, createEmptyMonthSheet } from '../data/initialInspections';
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
+import {
+  clampMonthStrToStart,
+  getDefaultInspectionMonth,
+  sanitizeInspectionSheets
+} from '../utils/periodConfig';
 
 const CACHE_KEY_SHEETS = 'koch_inspection_sheets_cache_v2';
 const CACHE_KEY_SELECTED_MONTH = 'koch_inspections_selected_month';
@@ -65,7 +70,8 @@ function mergeSheetsById(
 export function useRealtimeInspections() {
   const [sheets, setSheets] = useState<MachineMonthlyCheckSheet[]>(() => {
     const cached = loadSyncCache<MachineMonthlyCheckSheet[]>(CACHE_KEY_SHEETS);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    const cleaned = Array.isArray(cached) ? sanitizeInspectionSheets(cached) : [];
+    if (cleaned.length > 0) return cleaned;
     return generateInitialCheckSheets();
   });
 
@@ -80,9 +86,9 @@ export function useRealtimeInspections() {
   const [selectedMonth, setSelectedMonthState] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(CACHE_KEY_SELECTED_MONTH);
-      if (saved && /^\d{4}-\d{2}$/.test(saved)) return saved;
+      if (saved && /^\d{4}-\d{2}$/.test(saved)) return clampMonthStrToStart(saved);
     } catch (e) {}
-    return '2026-10';
+    return getDefaultInspectionMonth();
   });
 
   const [loading, setLoading] = useState(false);
@@ -99,9 +105,10 @@ export function useRealtimeInspections() {
   }, []);
 
   const setSelectedMonth = useCallback((month: string) => {
-    setSelectedMonthState(month);
+    const safeMonth = clampMonthStrToStart(month);
+    setSelectedMonthState(safeMonth);
     try {
-      localStorage.setItem(CACHE_KEY_SELECTED_MONTH, month);
+      localStorage.setItem(CACHE_KEY_SELECTED_MONTH, safeMonth);
     } catch (e) {}
   }, []);
 
@@ -110,8 +117,9 @@ export function useRealtimeInspections() {
     let active = true;
     loadAsyncCache<MachineMonthlyCheckSheet[]>(CACHE_KEY_SHEETS).then((stored) => {
       if (!active) return;
-      if (Array.isArray(stored) && stored.length > 0 && !hasLocalMutationRef.current && !hasBackendSyncedRef.current) {
-        setSheets((prev) => mergeSheetsById(prev, stored));
+      const cleaned = Array.isArray(stored) ? sanitizeInspectionSheets(stored) : [];
+      if (cleaned.length > 0 && !hasLocalMutationRef.current && !hasBackendSyncedRef.current) {
+        setSheets((prev) => sanitizeInspectionSheets(mergeSheetsById(prev, cleaned)));
       }
     });
     return () => {
@@ -128,10 +136,11 @@ export function useRealtimeInspections() {
 
   // Ensure a sheet exists in state whenever user selects a new machine or month (e.g. 2026-11, 2027-01)
   useEffect(() => {
+    const safeMonth = clampMonthStrToStart(selectedMonth);
     setSheets((prev) => {
-      const exists = prev.some((s) => s.machineId === selectedMachineId && s.month === selectedMonth);
+      const exists = prev.some((s) => s.machineId === selectedMachineId && s.month === safeMonth);
       if (exists) return prev;
-      const created = buildSheetForMachineMonth(prev, selectedMachineId, selectedMonth);
+      const created = buildSheetForMachineMonth(prev, selectedMachineId, safeMonth);
       const next = [...prev, created];
       savePersistentCache(CACHE_KEY_SHEETS, next, true);
       return next;
@@ -139,17 +148,21 @@ export function useRealtimeInspections() {
   }, [selectedMachineId, selectedMonth]);
 
   const fetchInspections = useCallback(async (month: string = selectedMonth) => {
+    const safeMonth = clampMonthStrToStart(month);
     try {
       const apiRes = await safeApiCall<{ success: boolean; inspections?: MachineMonthlyCheckSheet[] }>(
-        `/api/inspections?month=${encodeURIComponent(month)}`
+        `/api/inspections?month=${encodeURIComponent(safeMonth)}`
       );
       if (apiRes.ok && apiRes.data?.inspections && apiRes.data.inspections.length > 0) {
         hasBackendSyncedRef.current = true;
-        setSheets((prev) => {
-          const merged = mergeSheetsById(prev, apiRes.data!.inspections!);
-          savePersistentCache(CACHE_KEY_SHEETS, merged, true);
-          return merged;
-        });
+        const cleanedIncoming = sanitizeInspectionSheets(apiRes.data.inspections);
+        if (cleanedIncoming.length > 0) {
+          setSheets((prev) => {
+            const merged = sanitizeInspectionSheets(mergeSheetsById(prev, cleanedIncoming));
+            savePersistentCache(CACHE_KEY_SHEETS, merged, true);
+            return merged;
+          });
+        }
       }
     } catch (err) {
       console.warn('Failed to fetch inspections:', err);
@@ -217,8 +230,10 @@ export function useRealtimeInspections() {
         try {
           const data = JSON.parse(event.data);
           if (data.inspections) {
-            setSheets(data.inspections);
-            savePersistentCache(CACHE_KEY_SHEETS, data.inspections, true);
+            const cleaned = sanitizeInspectionSheets(data.inspections);
+            const finalSheets = cleaned.length > 0 ? cleaned : generateInitialCheckSheets();
+            setSheets(finalSheets);
+            savePersistentCache(CACHE_KEY_SHEETS, finalSheets, true);
           }
         } catch (e) {
           console.error('Error handling data_reset for inspections', e);

@@ -3,15 +3,20 @@ import { MachineAnnualPMPlan, PMMonthRecord, AnnualPMStats } from '../types/pm';
 import { initialAnnualPMPlans, generateInitialAnnualPMPlans } from '../data/initialPMPlans';
 import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
+import { clampYearToStart, sanitizePMPlans } from '../utils/periodConfig';
 
 const CACHE_KEY_PREFIX = 'koch_pm_plans_';
 
 export function useRealtimePM(initialYear: number = 2026) {
-  const [selectedYear, setSelectedYear] = useState<number>(initialYear);
+  const safeInitialYear = clampYearToStart(initialYear);
+  const [selectedYear, setSelectedYearState] = useState<number>(safeInitialYear);
+  const setSelectedYear = useCallback((year: number) => {
+    setSelectedYearState(clampYearToStart(year));
+  }, []);
   const [pmPlans, setPmPlans] = useState<MachineAnnualPMPlan[]>(() => {
-    const cached = loadSyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${initialYear}`);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
-    return initialYear === 2026 ? initialAnnualPMPlans : generateInitialAnnualPMPlans(initialYear);
+    const cached = loadSyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${safeInitialYear}`);
+    if (Array.isArray(cached) && cached.length > 0) return sanitizePMPlans(cached);
+    return safeInitialYear === 2026 ? initialAnnualPMPlans : generateInitialAnnualPMPlans(safeInitialYear);
   });
   const [loading, setLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -23,15 +28,18 @@ export function useRealtimePM(initialYear: number = 2026) {
   pmPlansRef.current = pmPlans;
 
   // Fetch plans from backend or IndexedDB/localStorage for the selected year
-  const fetchPlans = useCallback(async (year: number) => {
+  const fetchPlans = useCallback(async (rawYear: number) => {
+    const year = clampYearToStart(rawYear);
     try {
       setLoading(true);
       setError(null);
 
       // First try IndexedDB/localStorage immediately so user edits show up without delay
       const cached = await loadAsyncCache<MachineAnnualPMPlan[]>(`${CACHE_KEY_PREFIX}${year}`);
-      if (Array.isArray(cached) && cached.length > 0 && selectedYearRef.current === year) {
-        setPmPlans(cached);
+      const cleanedCached = Array.isArray(cached) ? sanitizePMPlans(cached) : [];
+      if (cleanedCached.length > 0 && selectedYearRef.current === year) {
+        setPmPlans(cleanedCached);
+        savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedCached, true);
       }
 
       // Then check backend API if running
@@ -39,15 +47,16 @@ export function useRealtimePM(initialYear: number = 2026) {
         `/api/pm-plans?year=${year}`
       );
       if (apiRes.ok && apiRes.data?.success && Array.isArray(apiRes.data.pmPlans) && apiRes.data.pmPlans.length > 0) {
-        savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, apiRes.data.pmPlans, true);
+        const cleanedApi = sanitizePMPlans(apiRes.data.pmPlans);
+        savePersistentCache(`${CACHE_KEY_PREFIX}${year}`, cleanedApi, true);
         if (selectedYearRef.current === year) {
-          setPmPlans(apiRes.data.pmPlans);
+          setPmPlans(cleanedApi);
         }
         return;
       }
 
       // If cached data was present, keep it
-      if (Array.isArray(cached) && cached.length > 0) {
+      if (cleanedCached.length > 0) {
         return;
       }
 
@@ -76,8 +85,9 @@ export function useRealtimePM(initialYear: number = 2026) {
 
       eventSource.addEventListener('pm_plan_updated', (event: MessageEvent) => {
         try {
-          const updatedPlan: MachineAnnualPMPlan = JSON.parse(event.data);
-          if (updatedPlan.year === selectedYearRef.current) {
+          const parsedPlan: MachineAnnualPMPlan = JSON.parse(event.data);
+          const [updatedPlan] = sanitizePMPlans([parsedPlan]);
+          if (updatedPlan && updatedPlan.year === selectedYearRef.current) {
             setPmPlans((prev) => {
               const index = prev.findIndex((p) => p.id === updatedPlan.id);
               const clone = index === -1 ? [...prev, updatedPlan] : [...prev];
@@ -93,7 +103,7 @@ export function useRealtimePM(initialYear: number = 2026) {
         try {
           const data = JSON.parse(event.data);
           if (Array.isArray(data.pmPlans)) {
-            const forYear = data.pmPlans.filter((p: any) => p.year === selectedYearRef.current);
+            const forYear = sanitizePMPlans(data.pmPlans).filter((p: any) => p.year === selectedYearRef.current);
             if (forYear.length > 0) {
               setPmPlans(forYear);
               savePersistentCache(`${CACHE_KEY_PREFIX}${selectedYearRef.current}`, forYear, true);

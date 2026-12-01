@@ -6,6 +6,11 @@ import { Printer, ArrowLeft, Globe, Download, Loader2, Upload, Camera, Check } f
 import { Language, translations, SUPPORTED_LANGUAGES, DEFAULT_ITEMS_I18N } from '../i18n/translations';
 import { exportElementToPdf, printElementOnly } from '../utils/pdfExport';
 import { compressImageFile } from '../utils/imageCompressor';
+import {
+  DATA_START_MONTH_STR,
+  clampMonthStrToStart,
+  isBeforeDataStartYearMonth
+} from '../utils/periodConfig';
 
 export interface PrintableInspectionDocumentHandle {
   exportPdf: () => Promise<void>;
@@ -70,15 +75,17 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
   const days = sheet.days || {};
   const daysArray = Array.from({ length: 31 }, (_, i) => i + 1);
 
-  // Month and Year display (e.g., ตุลาคม 2569 / October 2026)
-  const [yearStr, monthStr] = (sheet.month || '2026-10').split('-');
+  // Month and Year display (e.g., พฤศจิกายน 2569 / November 2026)
+  const safeSheetMonth = clampMonthStrToStart(sheet.month || DATA_START_MONTH_STR);
+  const [yearStr, monthStr] = safeSheetMonth.split('-');
+  const parsedYear = parseInt(yearStr, 10) || 2026;
   const thaiMonths = [
     'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
     'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
   ];
   const mIndex = parseInt(monthStr, 10) - 1;
   const monthLabel = thaiMonths[mIndex] || monthStr;
-  const thaiYear = parseInt(yearStr, 10) + 543;
+  const thaiYear = parsedYear + 543;
 
   const getItemDescription = (no: number, defaultDesc: string) => {
     const itemObj = items.find((it) => it.no === no);
@@ -185,38 +192,39 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
             </button>
           </div>
 
-          {/* Year & Month selector for 2570-2571 and all 12 months */}
+          {/* Year & Month selector starting from พ.ย. 2569 (2026-11) onwards */}
           {onSelectMonth && (
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1">
               <span className="text-xs font-bold text-slate-600">รอบตรวจ:</span>
               <select
-                value={parseInt(yearStr, 10) || 2026}
-                onChange={(e) => onSelectMonth(`${e.target.value}-${monthStr || '10'}`)}
+                value={parsedYear}
+                onChange={(e) => onSelectMonth(clampMonthStrToStart(`${e.target.value}-${monthStr || '11'}`))}
                 className="text-xs font-bold text-blue-700 bg-transparent border-0 focus:outline-hidden cursor-pointer"
               >
+                <option value="2026">ปี 2569 (2026) — เริ่ม พ.ย.</option>
                 <option value="2027">★ ปี 2570 (2027)</option>
                 <option value="2028">★ ปี 2571 (2028)</option>
-                <option value="2026">ปี 2569 (2026)</option>
-                <option value="2025">ปี 2568 (2025)</option>
-                <option value="2024">ปี 2567 (2024)</option>
                 <option value="2029">ปี 2572 (2029)</option>
                 <option value="2030">ปี 2573 (2030)</option>
                 <option value="2031">ปี 2574 (2031)</option>
                 <option value="2032">ปี 2575 (2032)</option>
               </select>
               <select
-                value={mIndex >= 0 ? mIndex : 9}
+                value={mIndex >= 0 ? mIndex : 10}
                 onChange={(e) => {
                   const mNum = String(parseInt(e.target.value, 10) + 1).padStart(2, '0');
-                  onSelectMonth(`${yearStr || '2026'}-${mNum}`);
+                  onSelectMonth(clampMonthStrToStart(`${parsedYear}-${mNum}`));
                 }}
                 className="text-xs font-bold text-slate-800 bg-transparent border-0 focus:outline-hidden cursor-pointer"
               >
-                {thaiMonths.map((m, idx) => (
-                  <option key={m} value={idx}>
-                    {m}
-                  </option>
-                ))}
+                {thaiMonths.map((m, idx) => {
+                  const disabled = isBeforeDataStartYearMonth(parsedYear, idx + 1);
+                  return (
+                    <option key={m} value={idx} disabled={disabled}>
+                      {disabled ? `${m} (ยังไม่เริ่ม)` : m}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           )}

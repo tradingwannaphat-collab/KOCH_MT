@@ -36,6 +36,13 @@ import { SparePartItemMaster } from '../types/sparePart';
 import { THAI_MONTH_NAMES, THAI_MONTH_SHORT, STANDARD_PM_TASKS } from '../data/initialPMPlans';
 import { KochLogo } from './KochLogo';
 import { exportElementToPdf, printElementOnly } from '../utils/pdfExport';
+import {
+  DATA_START_DATE_STR,
+  DATA_START_LABEL_TH,
+  clampDateStrToStart,
+  clampMonthForYear,
+  isBeforeDataStartYearMonth
+} from '../utils/periodConfig';
 
 interface AnnualPMPlanManagerProps {
   machines: MachineAsset[];
@@ -98,21 +105,23 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
   const printSheetRef = useRef<HTMLDivElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
-  // Available Thai years (เหลือเฉพาะปี 2569 และ 2570 ตามคำสั่ง)
+  // Available Thai years (เริ่มต้นข้อมูล พ.ย. 2569 เป็นต้นไป)
   const availableYears = [
-    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026)' },
+    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026 • เริ่ม พ.ย.)' },
     { year: 2027, thaiYear: 2570, label: 'ปี 2570 (2027)' }
   ];
 
-  // Ensure selected year is restricted to 2026 (2569) or 2027 (2570)
+  // Ensure selected year is restricted to 2026 (2569) or 2027 (2570) and month respects Nov 2026 start
   React.useEffect(() => {
     if (selectedYear !== 2026 && selectedYear !== 2027) {
       onSelectYear(2026);
     }
+    setSelectedMonthForView((prev) => clampMonthForYear(selectedYear, prev));
   }, [selectedYear, onSelectYear]);
 
   // Open modal to view/edit Plan vs Act for a machine on a month
   const openEditModal = (plan: MachineAnnualPMPlan, month: number) => {
+    if (isBeforeDataStartYearMonth(selectedYear, month)) return;
     const record = plan.months[month] || {
       month,
       monthLabel: THAI_MONTH_SHORT[month - 1],
@@ -123,10 +132,10 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
     setEditingModal({ plan, month, record });
     setFormIsPlanned(record.isPlanned);
     setFormPlannedWeek(record.plannedWeek || 1);
-    setFormPlannedDate(record.plannedDate || `${selectedYear}-${String(month).padStart(2, '0')}-15`);
+    setFormPlannedDate(clampDateStrToStart(record.plannedDate || `${selectedYear}-${String(month).padStart(2, '0')}-15`));
     setFormPlannedScope(record.plannedScope || 'PM ประจำเดือน (1M Routine)');
     setFormStatus(record.status || (record.isPlanned ? 'completed' : 'unplanned'));
-    setFormActualDate(record.actualDate || new Date().toISOString().split('T')[0]);
+    setFormActualDate(clampDateStrToStart(record.actualDate || new Date().toISOString().split('T')[0]));
     setFormTechLead(record.actualTechnicians?.[0] || 'นายประสิทธิ์ วิศวกร');
     setFormTechAssistant(record.actualTechnicians?.[1] || 'นายเปา (ช่างไฟฟ้า)');
     setFormSupervisor(record.supervisorName || 'นายเกียรติศักดิ์ พ.');
@@ -661,8 +670,22 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
 
                         {/* 12 Months Cells */}
                         {Array.from({ length: 12 }, (_, i) => i + 1).map((mNum) => {
+                          const isBeforeStart = isBeforeDataStartYearMonth(selectedYear, mNum);
                           const record = plan.months[mNum];
-                          const isPlanned = record?.isPlanned;
+                          const isPlanned = !isBeforeStart && record?.isPlanned;
+
+                          if (isBeforeStart) {
+                            return (
+                              <td
+                                key={mNum}
+                                className="py-2 px-1.5 text-center border-l border-slate-100 bg-slate-50/80 text-slate-300 select-none cursor-not-allowed"
+                                title={`ก่อนเริ่มเก็บข้อมูล (เริ่มข้อมูล ${DATA_START_LABEL_TH} เป็นต้นไป)`}
+                              >
+                                <div className="text-[10px] font-mono leading-none">—</div>
+                                <div className="mt-1 text-[9px] leading-none">—</div>
+                              </td>
+                            );
+                          }
 
                           return (
                             <td 
@@ -728,15 +751,20 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
             <div className="flex items-center gap-1 overflow-x-auto pb-1 max-w-full">
               {THAI_MONTH_SHORT.map((mName, idx) => {
                 const mNum = idx + 1;
+                const isBeforeStart = isBeforeDataStartYearMonth(selectedYear, mNum);
                 return (
                   <button
                     key={mNum}
                     type="button"
-                    onClick={() => setSelectedMonthForView(mNum)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                      selectedMonthForView === mNum
-                        ? 'bg-indigo-600 text-white shadow-md'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    disabled={isBeforeStart}
+                    onClick={() => !isBeforeStart && setSelectedMonthForView(mNum)}
+                    title={isBeforeStart ? `ก่อนเริ่มเก็บข้อมูล (เริ่ม ${DATA_START_LABEL_TH})` : `ดูงาน PM เดือน ${mName}`}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                      isBeforeStart
+                        ? 'bg-slate-100/60 text-slate-300 cursor-not-allowed'
+                        : selectedMonthForView === mNum
+                        ? 'bg-indigo-600 text-white shadow-md cursor-pointer'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer'
                     }`}
                   >
                     <span>{mName}</span>
@@ -910,7 +938,9 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                   <div className="text-[11px] font-bold text-blue-900">
                     แผนการบำรุงรักษาเครื่องจักรและอุปกรณ์ประจำปี (ANNUAL PREVENTIVE MAINTENANCE SCHEDULE)
                   </div>
-                  <div className="text-[9.5px] text-slate-500">โรงงานบางแสน BS • ประจำปี พ.ศ. {selectedYear + 543} (ค.ศ. {selectedYear})</div>
+                  <div className="text-[9.5px] text-slate-500">
+                    โรงงานบางแสน BS • ประจำปี พ.ศ. {selectedYear + 543} (ค.ศ. {selectedYear}){selectedYear === 2026 ? ` • เริ่มเก็บข้อมูลตั้งแต่ ${DATA_START_LABEL_TH} เป็นต้นไป` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -1131,6 +1161,7 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">วันที่ตามแผน (Planned Date):</label>
                       <input
                         type="date"
+                        min={DATA_START_DATE_STR}
                         value={formPlannedDate}
                         onChange={(e) => setFormPlannedDate(e.target.value)}
                         className="w-full p-2 text-xs bg-white border border-slate-200 rounded-xl font-mono text-slate-800"
@@ -1185,6 +1216,7 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">วันที่ทำจริง (Actual Date):</label>
                       <input
                         type="date"
+                        min={DATA_START_DATE_STR}
                         value={formActualDate}
                         onChange={(e) => setFormActualDate(e.target.value)}
                         className="w-full p-2 text-xs bg-white border border-slate-200 rounded-xl font-mono text-slate-900"

@@ -37,6 +37,7 @@ import { MachineBOMItem } from '../types/bom';
 import { SparePartItemMaster } from '../types/sparePart';
 import { KochLogo } from './KochLogo';
 import { exportElementToPdf } from '../utils/pdfExport';
+import { DATA_START_DATE_STR, clampDateStrToStart } from '../utils/periodConfig';
 
 interface AuditComplianceCenterProps {
   machines: MachineAsset[];
@@ -88,7 +89,7 @@ export const AuditComplianceCenter: React.FC<AuditComplianceCenterProps> = ({
     return localStorage.getItem('koch_iso_auditor_title') || 'หัวหน้าผู้ตรวจประเมินระบบคุณภาพ ISO 9001:2015';
   });
   const [auditDate, setAuditDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
+    return clampDateStrToStart(new Date().toISOString().split('T')[0]);
   });
   const [auditorNotesOverall, setAuditorNotesOverall] = useState<string>(
     'ระบบบริหารงานซ่อมบำรุง KOCH Smart Maintenance มีการจัดทำเอกสารควบคุม FM-MN01-01, FM-MN01-04, FM-MN01-03 และระบบบันทึกประวัติซ่อมบำรุงรายเครื่องที่สอดคล้องตามข้อกำหนด ISO 9001:2015 ข้อ 6 และ 7 อย่างครบถ้วน'
@@ -655,8 +656,9 @@ export const AuditComplianceCenter: React.FC<AuditComplianceCenterProps> = ({
             <label className="block text-xs font-bold text-slate-700 mb-1">วันที่ตรวจประเมิน (Audit Date):</label>
             <input
               type="date"
+              min={DATA_START_DATE_STR}
               value={auditDate}
-              onChange={(e) => setAuditDate(e.target.value)}
+              onChange={(e) => setAuditDate(clampDateStrToStart(e.target.value))}
               className="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono text-slate-800"
             />
           </div>

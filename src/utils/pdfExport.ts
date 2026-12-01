@@ -9,29 +9,58 @@ export interface PdfExportOptions {
 
 const UNSUPPORTED_COLOR_FN_RE = /(?:oklch|oklab|lch|lab|color-mix|color)\s*\(/i;
 let colorResolverCtx: CanvasRenderingContext2D | null = null;
+const colorResolveCache = new Map<string, string>();
 
 function resolveColorToSafeRgb(colorExpr: string, fallback = '#0f172a'): string {
   if (!colorExpr || colorExpr === 'none' || colorExpr === 'transparent') return colorExpr;
   if (!UNSUPPORTED_COLOR_FN_RE.test(colorExpr)) return colorExpr;
+
+  const trimmed = colorExpr.trim();
+  const cacheKey = `${trimmed}|${fallback}`;
+  const cached = colorResolveCache.get(cacheKey);
+  if (cached) return cached;
 
   try {
     if (!colorResolverCtx) {
       const canvas = document.createElement('canvas');
       canvas.width = 1;
       canvas.height = 1;
-      colorResolverCtx = canvas.getContext('2d');
+      colorResolverCtx = canvas.getContext('2d', { willReadFrequently: true });
     }
     if (!colorResolverCtx) return fallback;
 
-    colorResolverCtx.clearRect(0, 0, 1, 1);
+    // Validate expression via sentinel: if browser rejects (e.g. unresolved var()), fillStyle stays sentinel
     colorResolverCtx.fillStyle = '#010203';
-    colorResolverCtx.fillStyle = colorExpr;
-    const out = colorResolverCtx.fillStyle;
-    // If browser rejected expression (kept sentinel '#010203' when input wasn't that hex)
-    if (out === '#010203' && !colorExpr.toLowerCase().includes('010203')) {
+    colorResolverCtx.fillStyle = trimmed;
+    const serialized = String(colorResolverCtx.fillStyle || '');
+    if (
+      (serialized === '#010203' || serialized === 'rgb(1, 2, 3)') &&
+      !trimmed.toLowerCase().includes('010203')
+    ) {
+      colorResolveCache.set(cacheKey, fallback);
       return fallback;
     }
-    return out;
+
+    // Always rasterize 1x1 pixel and read true 8-bit sRGB channels (modern Chrome returns raw oklch() from fillStyle getter)
+    colorResolverCtx.clearRect(0, 0, 1, 1);
+    colorResolverCtx.fillRect(0, 0, 1, 1);
+    const data = colorResolverCtx.getImageData(0, 0, 1, 1).data;
+    const r = data[0];
+    const g = data[1];
+    const b = data[2];
+    const a = data[3];
+
+    let resolved: string;
+    if (a === 0) {
+      resolved = 'rgba(0, 0, 0, 0)';
+    } else if (a === 255) {
+      resolved = `rgb(${r}, ${g}, ${b})`;
+    } else {
+      resolved = `rgba(${r}, ${g}, ${b}, ${Number((a / 255).toFixed(3))})`;
+    }
+
+    colorResolveCache.set(cacheKey, resolved);
+    return resolved;
   } catch {
     return fallback;
   }
@@ -61,7 +90,8 @@ function replaceUnsupportedColorFunctions(cssValue: string, fallback = '#0f172a'
         }
       }
       const fnExpr = cssValue.slice(i, j);
-      result += resolveColorToSafeRgb(fnExpr, fallback);
+      const safe = resolveColorToSafeRgb(fnExpr, fallback);
+      result += UNSUPPORTED_COLOR_FN_RE.test(safe) ? fallback : safe;
       i = j;
     } else {
       result += cssValue[i];
@@ -69,13 +99,68 @@ function replaceUnsupportedColorFunctions(cssValue: string, fallback = '#0f172a'
     }
   }
 
-  return result;
+  return UNSUPPORTED_COLOR_FN_RE.test(result) ? fallback : result;
 }
 
 function sanitizeClonedSubtreeColors(clonedDoc: Document, clonedEl: HTMLElement) {
   const win = clonedDoc.defaultView || window;
 
-  // 1. Collect all elements starting from clonedEl + its ancestors up to body
+  // 1. Sanitize Tailwind v4 CSS rules & custom properties FIRST so computed colors inherit safe RGB
+  try {
+    Array.from(clonedDoc.styleSheets).forEach((sheet) => {
+      try {
+        const rules = sheet.cssRules;
+        if (!rules) return;
+        const walkRules = (ruleList: CSSRuleList) => {
+          for (let r = 0; r < ruleList.length; r++) {
+            const rule = ruleList[r];
+            if ('cssRules' in rule && (rule as CSSGroupingRule).cssRules) {
+              walkRules((rule as CSSGroupingRule).cssRules);
+            } else if ('style' in rule && (rule as CSSStyleRule).style) {
+              const st = (rule as CSSStyleRule).style;
+              for (let p = 0; p < st.length; p++) {
+                const propName = st[p];
+                const rawVal = st.getPropertyValue(propName);
+                if (rawVal && UNSUPPORTED_COLOR_FN_RE.test(rawVal)) {
+                  const fb = propName.includes('background') ? 'transparent' : '#0f172a';
+                  const safeVal = replaceUnsupportedColorFunctions(rawVal, fb);
+                  if (!UNSUPPORTED_COLOR_FN_RE.test(safeVal)) {
+                    st.setProperty(propName, safeVal, st.getPropertyPriority(propName));
+                  } else if (propName.startsWith('--')) {
+                    st.setProperty(propName, fb);
+                  }
+                }
+              }
+            }
+          }
+        };
+        walkRules(rules);
+      } catch {
+        // Ignore cross-origin stylesheets (e.g., Google Fonts)
+      }
+    });
+  } catch {
+    // Ignore stylesheet access errors
+  }
+
+  // 2. Replace unsupported color functions inside inline <style> tags in clonedDoc
+  clonedDoc.querySelectorAll('style').forEach((styleTag) => {
+    if (styleTag.textContent && UNSUPPORTED_COLOR_FN_RE.test(styleTag.textContent)) {
+      styleTag.textContent = replaceUnsupportedColorFunctions(styleTag.textContent, '#0f172a');
+    }
+  });
+
+  // 3. Clean safe root colors
+  if (clonedDoc.documentElement?.style) {
+    clonedDoc.documentElement.style.setProperty('background-color', '#ffffff', 'important');
+    clonedDoc.documentElement.style.setProperty('color', '#0f172a', 'important');
+  }
+  if (clonedDoc.body?.style) {
+    clonedDoc.body.style.setProperty('background-color', '#ffffff', 'important');
+    clonedDoc.body.style.setProperty('color', '#0f172a', 'important');
+  }
+
+  // 4. Inline computed RGB colors on clonedEl, its ancestors, and all descendants if any unsupported color remains
   const targets: Element[] = [];
   let anc: HTMLElement | null = clonedEl.parentElement;
   while (anc && anc !== clonedDoc.documentElement) {
@@ -88,6 +173,7 @@ function sanitizeClonedSubtreeColors(clonedDoc: Document, clonedEl: HTMLElement)
   const colorProps = [
     'color',
     'background-color',
+    'border-color',
     'border-top-color',
     'border-right-color',
     'border-bottom-color',
@@ -95,7 +181,10 @@ function sanitizeClonedSubtreeColors(clonedDoc: Document, clonedEl: HTMLElement)
     'outline-color',
     'text-decoration-color',
     '-webkit-text-stroke-color',
+    '-webkit-text-fill-color',
+    'column-rule-color',
     'caret-color',
+    'accent-color',
     'fill',
     'stroke'
   ] as const;
@@ -133,60 +222,6 @@ function sanitizeClonedSubtreeColors(clonedDoc: Document, clonedEl: HTMLElement)
       elStyle.setProperty('text-shadow', 'none', 'important');
     }
   }
-
-  // 2. Clean safe root colors
-  if (clonedDoc.documentElement?.style) {
-    clonedDoc.documentElement.style.setProperty('background-color', '#ffffff', 'important');
-    clonedDoc.documentElement.style.setProperty('color', '#0f172a', 'important');
-  }
-  if (clonedDoc.body?.style) {
-    clonedDoc.body.style.setProperty('background-color', '#ffffff', 'important');
-    clonedDoc.body.style.setProperty('color', '#0f172a', 'important');
-  }
-
-  // 3. Sanitize Tailwind v4 CSS rules & custom properties in same-origin styleSheets
-  try {
-    Array.from(clonedDoc.styleSheets).forEach((sheet) => {
-      try {
-        const rules = sheet.cssRules;
-        if (!rules) return;
-        const walkRules = (ruleList: CSSRuleList) => {
-          for (let r = 0; r < ruleList.length; r++) {
-            const rule = ruleList[r];
-            if ('cssRules' in rule && (rule as CSSGroupingRule).cssRules) {
-              walkRules((rule as CSSGroupingRule).cssRules);
-            } else if ('style' in rule && (rule as CSSStyleRule).style) {
-              const st = (rule as CSSStyleRule).style;
-              for (let p = 0; p < st.length; p++) {
-                const propName = st[p];
-                const rawVal = st.getPropertyValue(propName);
-                if (rawVal && UNSUPPORTED_COLOR_FN_RE.test(rawVal)) {
-                  const safeVal = replaceUnsupportedColorFunctions(rawVal, '#0f172a');
-                  if (!UNSUPPORTED_COLOR_FN_RE.test(safeVal)) {
-                    st.setProperty(propName, safeVal, st.getPropertyPriority(propName));
-                  } else if (propName.startsWith('--')) {
-                    st.setProperty(propName, '#0f172a');
-                  }
-                }
-              }
-            }
-          }
-        };
-        walkRules(rules);
-      } catch {
-        // Ignore cross-origin stylesheets (e.g., Google Fonts)
-      }
-    });
-  } catch {
-    // Ignore stylesheet access errors
-  }
-
-  // 4. Replace unsupported color functions inside <style> tags in clonedDoc
-  clonedDoc.querySelectorAll('style').forEach((styleTag) => {
-    if (styleTag.textContent && UNSUPPORTED_COLOR_FN_RE.test(styleTag.textContent)) {
-      styleTag.textContent = replaceUnsupportedColorFunctions(styleTag.textContent, '#0f172a');
-    }
-  });
 }
 
 export function printElementOnly(

@@ -1,5 +1,6 @@
 import { MachineAnnualPMPlan, PMMonthRecord, PMTaskItem, PMFrequency } from '../types/pm';
 import { initialMachines } from './initialMachines';
+import { isBeforeDataStartYearMonth, clampYearToStart } from '../utils/periodConfig';
 
 export const THAI_MONTH_NAMES = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -41,7 +42,6 @@ export const STANDARD_PM_TASKS: Record<string, PMTaskItem[]> = {
 // Helper to determine default frequency for a machine
 export function getMachineDefaultFrequency(m: any): PMFrequency {
   const n = (m.name || '').toLowerCase();
-  const c = (m.code || '').toLowerCase();
   const cat = m.category;
 
   if (cat === 'office') return '3M'; // แอร์ Office PM ทุก 3 เดือน
@@ -52,8 +52,9 @@ export function getMachineDefaultFrequency(m: any): PMFrequency {
   return '1M';
 }
 
-// Generate annual PM plan for a machine in a given year
-export function generateMachineAnnualPlan(machine: any, year: number): MachineAnnualPMPlan {
+// Generate annual PM plan for a machine in a given year (ข้อมูลเริ่มต้น พ.ย. 2569 / 2026-11 เป็นต้นไป)
+export function generateMachineAnnualPlan(machine: any, rawYear: number): MachineAnnualPMPlan {
+  const year = clampYearToStart(rawYear);
   const defaultFreq = getMachineDefaultFrequency(machine);
   const months: Record<number, PMMonthRecord> = {};
   
@@ -61,6 +62,17 @@ export function generateMachineAnnualPlan(machine: any, year: number): MachineAn
   const assignedWeek = ((machine.no || 1) % 4) + 1; // Week 1 to 4
 
   for (let m = 1; m <= 12; m++) {
+    // ก่อนเดือน พ.ย. 2569 (ม.ค. - ต.ค. 2569) ไม่มีข้อมูลแผนและผล PM
+    if (isBeforeDataStartYearMonth(year, m)) {
+      months[m] = {
+        month: m,
+        monthLabel: THAI_MONTH_SHORT[m - 1],
+        isPlanned: false,
+        status: 'unplanned'
+      };
+      continue;
+    }
+
     const monthNumStr = String(m).padStart(2, '0');
     let isPlanned = true;
     let scope = 'PM ประจำเดือน (1M Routine)';
@@ -76,7 +88,7 @@ export function generateMachineAnnualPlan(machine: any, year: number): MachineAn
       isPlanned = m === 12;
       scope = 'PM ประจำปี (Annual Overhaul)';
     } else {
-      // 1M routine: every month is planned. Highlight months 6 & 12 as major PM
+      // 1M routine: every active month is planned. Highlight months 6 & 12 as major PM
       if (m === 6 || m === 12) {
         scope = 'PM ใหญ่รอบ 6 เดือน (6M Major)';
       } else if (m === 3 || m === 9) {
@@ -84,10 +96,7 @@ export function generateMachineAnnualPlan(machine: any, year: number): MachineAn
       }
     }
 
-    // Default status logic based on time relative to year 2026:
-    // Months 1-10 in 2026 are completed past actuals.
-    // Month 11 in 2026 is current (in progress / scheduled).
-    // Month 12 in 2026 is future planned.
+    // Status logic starting from November 2026 (พ.ย. 2569) onwards
     let status: PMMonthRecord['status'] = 'unplanned';
     let actualDate: string | undefined = undefined;
     let actualTechnicians: string[] | undefined = undefined;
@@ -101,52 +110,34 @@ export function generateMachineAnnualPlan(machine: any, year: number): MachineAn
       const plannedDay = Math.min(28, assignedWeek * 7 - 2);
       const plannedDate = `${year}-${monthNumStr}-${String(plannedDay).padStart(2, '0')}`;
 
-      if (year < 2026 || (year === 2026 && m <= 10)) {
-        // Past months: Completed
-        // Simulate minor variance: machine 14 had delay on month 8
-        if (machine.id === 'm-14' && m === 8) {
-          status = 'delayed';
-          actualDate = `${year}-${monthNumStr}-26`;
-          actualTechnicians = ['นายเปา (ช่างไฟฟ้า)', 'นายประสิทธิ์ (วิศวกร)'];
-          supervisorName = 'นายเกียรติศักดิ์ พ. (ผจก.ซ่อมบำรุง)';
-          durationHours = 4.0;
-          findings = 'ตรวจพบแบริ่งลูกกลิ้ง Munal Glued มีเสียงดังและจาระบีแห้ง';
-          correctiveAction = 'ทำการเปลี่ยนแบริ่งตลับลูกปืนใหม่ 2 ตัว และอัดจาระบีความร้อนสูง';
-          replacedParts = [
-            { partName: 'Bearing ตลับลูกปืน 6205-2RS', partNo: 'BRG-6205-RS', quantity: 2, unit: 'ตัว' },
-            { partName: 'จาระบีทนความร้อน Shell Gadus S2', quantity: 1, unit: 'กระป๋อง' }
-          ];
-        } else {
+      if (year === 2026 && m === 11) {
+        // เดือนเริ่มต้นข้อมูล: พฤศจิกายน 2569 (พ.ย. 2569)
+        if (assignedWeek === 1) {
           status = 'completed';
-          actualDate = `${year}-${monthNumStr}-${String(plannedDay).padStart(2, '0')}`;
+          actualDate = `${year}-11-05`;
           actualTechnicians = ['นายประสิทธิ์ (วิศวกร)', 'ทีมช่างซ่อมบำรุง KOCH'];
           supervisorName = 'นายเกียรติศักดิ์ พ.';
           durationHours = 2.0;
-          findings = 'ระบบกลไกและการทำงานปกติ ตรวจขันแน่นน็อตและทำความสะอาดตู้ไฟ';
-          correctiveAction = 'อัดจาระบีครบจุด ทำความสะอาดไส้กรองลมและปรับความตึงสายพาน';
-
-          // Simulate replaced parts for Slot in month 5
-          if (machine.id === 'm-01' && m === 5) {
+          findings = 'ตรวจเช็คเปิดรอบแรก พ.ย. 2569 ระบบกลไกและไฟฟ้าปกติ';
+          correctiveAction = 'อัดจาระบีครบจุด ปรับความตึงสายพาน และทำความสะอาดตู้คอนโทรล';
+          if (machine.id === 'm-01') {
             replacedParts = [
-              { partName: 'สายพานขับ V-Belt B-58', partNo: 'BLT-B58', quantity: 2, unit: 'เส้น' }
+              { partName: 'สายพานขับ V-Belt B-54', partNo: 'SP-BLT-B54', quantity: 2, unit: 'เส้น' }
             ];
           }
-        }
-      } else if (year === 2026 && m === 11) {
-        // Current Month (November 2026)
-        if (assignedWeek <= 2) {
+        } else if (assignedWeek === 2) {
           status = 'in_progress';
-          actualDate = `${year}-11-09`;
+          actualDate = `${year}-11-12`;
           actualTechnicians = ['นายเปา (ช่างไฟฟ้า)', 'นายประสิทธิ์ (วิศวกร)'];
           supervisorName = 'นายเกียรติศักดิ์ พ.';
           durationHours = 1.5;
-          findings = 'อยู่ระหว่างดำเนินการตรวจเช็คระบบไฟฟ้าและชุดเกียร์';
+          findings = 'อยู่ระหว่างดำเนินการตรวจเช็คระบบไฟฟ้าและชุดเกียร์รอบ พ.ย. 2569';
           correctiveAction = 'ตรวจวัดกระแสไฟฟ้ามอเตอร์และทดสอบระบบหยุดฉุกเฉินแล้ว';
         } else {
           status = 'planned';
         }
       } else {
-        // Future months (Month 12 or 2027+)
+        // เดือนธันวาคม 2569 และปี 2570+ เป็นแผนล่วงหน้า
         status = 'planned';
       }
 
@@ -202,7 +193,8 @@ export function generateMachineAnnualPlan(machine: any, year: number): MachineAn
 
 // Generate full initial PM plans for all machines
 export function generateInitialAnnualPMPlans(year: number = 2026): MachineAnnualPMPlan[] {
-  return initialMachines.map((m) => generateMachineAnnualPlan(m, year));
+  const safeYear = clampYearToStart(year);
+  return initialMachines.map((m) => generateMachineAnnualPlan(m, safeYear));
 }
 
 export const initialAnnualPMPlans: MachineAnnualPMPlan[] = generateInitialAnnualPMPlans(2026);

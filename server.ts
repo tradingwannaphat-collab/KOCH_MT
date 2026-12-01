@@ -16,6 +16,20 @@ import { SparePartItemMaster, StockTransaction } from './src/types/sparePart.ts'
 import { MachineAnnualPMPlan } from './src/types/pm.ts';
 import { initialPdmReadings } from './src/data/initialPdmReadings.ts';
 import { ConditionReading } from './src/types/pdm.ts';
+import {
+  DATA_START_MONTH_STR,
+  clampMonthStrToStart,
+  clampYearToStart,
+  clampDateStrToStart,
+  isBeforeDataStartYearMonth,
+  sanitizeTickets,
+  sanitizeInspectionSheets,
+  sanitizePMPlans,
+  sanitizePdmReadings,
+  sanitizeBOMItems,
+  sanitizeSpareParts,
+  sanitizeStockTransactions
+} from './src/utils/periodConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,24 +52,41 @@ async function startServer() {
         const parsed = JSON.parse(raw);
         console.log('[KOCH DB] Loaded persistent database from disk successfully.');
         const loadedTickets = Array.isArray(parsed.tickets) && parsed.tickets.length > 0
-          ? parsed.tickets
+          ? sanitizeTickets(parsed.tickets, initialTickets)
           : initialTickets;
         const loadedMachines = Array.isArray(parsed.machines) && parsed.machines.length > 0
           ? parsed.machines
           : initialMachines;
-        const loadedInspections = Array.isArray(parsed.inspections) && parsed.inspections.length > 0
-          ? parsed.inspections
+        const cleanedInspections = Array.isArray(parsed.inspections)
+          ? sanitizeInspectionSheets(parsed.inspections)
+          : [];
+        const loadedInspections = cleanedInspections.length > 0
+          ? cleanedInspections
           : initialInspectionSheets;
+        const loadedBOM = Array.isArray(parsed.bomItems) && parsed.bomItems.length > 0
+          ? sanitizeBOMItems(parsed.bomItems, initialBOMItems)
+          : initialBOMItems;
+        const loadedSpareParts = Array.isArray(parsed.spareParts) && parsed.spareParts.length > 0
+          ? sanitizeSpareParts(parsed.spareParts, initialSpareParts)
+          : initialSpareParts;
+        const loadedStockTx = Array.isArray(parsed.stockTransactions) && parsed.stockTransactions.length > 0
+          ? sanitizeStockTransactions(parsed.stockTransactions, initialStockTransactions)
+          : initialStockTransactions;
+        const cleanedPM = Array.isArray(parsed.pmPlans) ? sanitizePMPlans(parsed.pmPlans) : [];
+        const loadedPM = cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans;
+        const loadedPdm = Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0
+          ? sanitizePdmReadings(parsed.pdmReadings, initialPdmReadings)
+          : initialPdmReadings;
 
         return {
           tickets: loadedTickets,
           machines: loadedMachines,
           inspections: loadedInspections,
-          bomItems: parsed.bomItems || initialBOMItems,
-          spareParts: parsed.spareParts || initialSpareParts,
-          stockTransactions: parsed.stockTransactions || initialStockTransactions,
-          pmPlans: Array.isArray(parsed.pmPlans) && parsed.pmPlans.length > 0 ? parsed.pmPlans : initialAnnualPMPlans,
-          pdmReadings: Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0 ? parsed.pdmReadings : initialPdmReadings
+          bomItems: loadedBOM,
+          spareParts: loadedSpareParts,
+          stockTransactions: loadedStockTx,
+          pmPlans: loadedPM,
+          pdmReadings: loadedPdm
         };
       }
     } catch (e) {
@@ -181,16 +212,16 @@ async function startServer() {
   app.post('/api/tickets', (req, res) => {
     try {
       const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const safeReqDate = clampDateStrToStart(req.body.requestDate || now.toISOString().split('T')[0]);
+      const [reqYear, reqMonth] = safeReqDate.split('-');
       const count = tickets.length + 1;
-      const ticketNo = `MN-${year}${month}-${String(count).padStart(3, '0')}`;
+      const ticketNo = `MN-${reqYear}${reqMonth}-${String(count).padStart(3, '0')}`;
 
       const newTicket: MaintenanceTicket = {
         id: `ticket-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         ticketNo: req.body.ticketNo || ticketNo,
         formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
-        requestDate: req.body.requestDate || now.toISOString().split('T')[0],
+        requestDate: safeReqDate,
         requestTime: req.body.requestTime || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
         requesterName: req.body.requesterName || 'ไม่ระบุชื่อ',
         department: req.body.department || 'ฝ่ายผลิต',
@@ -460,7 +491,8 @@ async function startServer() {
   // Daily Machine Inspection (FM-MN01-04) APIs
   // ==========================================
   app.get('/api/inspections', (req, res) => {
-    const { machineId, month = '2026-10' } = req.query as { machineId?: string; month?: string };
+    const { machineId, month: rawMonth = DATA_START_MONTH_STR } = req.query as { machineId?: string; month?: string };
+    const month = clampMonthStrToStart(rawMonth);
     
     if (machineId) {
       let sheet = inspections.find((s) => s.machineId === machineId && s.month === month);
@@ -504,13 +536,14 @@ async function startServer() {
     try {
       const {
         machineId,
-        month = '2026-10',
+        month: rawMonth = DATA_START_MONTH_STR,
         day,
         results,
         inspectorName = '',
         supervisorName = '',
         notes = ''
       } = req.body;
+      const month = clampMonthStrToStart(rawMonth);
 
       if (!machineId || !day || !results) {
         return res.status(400).json({ success: false, message: 'กรุณาระบุเครื่องจักร วันที่ และผลการตรวจ' });
@@ -546,7 +579,8 @@ async function startServer() {
   // Toggle single cell on the 1-31 matrix
   app.post('/api/inspections/toggle-cell', (req, res) => {
     try {
-      const { machineId, month = '2026-10', day, itemNo, status } = req.body;
+      const { machineId, month: rawMonth = DATA_START_MONTH_STR, day, itemNo, status } = req.body;
+      const month = clampMonthStrToStart(rawMonth);
       
       let sheet = inspections.find((s) => s.machineId === machineId && s.month === month);
       if (!sheet) {
@@ -600,7 +634,8 @@ async function startServer() {
   // Update customized checklist items for a specific machine
   app.post('/api/inspections/update-items', (req, res) => {
     try {
-      const { machineId, month = '2026-10', items } = req.body;
+      const { machineId, month: rawMonth = DATA_START_MONTH_STR, items } = req.body;
+      const month = clampMonthStrToStart(rawMonth);
       if (!machineId || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ success: false, message: 'กรุณาระบุ machineId และรายการข้อตรวจเช็ค' });
       }
@@ -1123,10 +1158,10 @@ Respond ONLY with a JSON object:
   // Plan vs Actual (แผน PM ประจำปี & ซ่อมจริง)
   // ==========================================
 
-  // GET Annual PM Plans for a specific year (default 2026)
+  // GET Annual PM Plans for a specific year (default 2026, starting from Nov 2026 onwards)
   app.get('/api/pm-plans', (req, res) => {
     try {
-      const year = parseInt(req.query.year as string, 10) || 2026;
+      const year = clampYearToStart(parseInt(req.query.year as string, 10) || 2026);
       let plansForYear = pmPlans.filter((p) => p.year === year);
 
       // If plans for requested year don't exist yet, auto-generate for all machines
@@ -1138,7 +1173,7 @@ Respond ONLY with a JSON object:
         plansForYear = generated;
       }
 
-      res.json({ success: true, year, pmPlans: plansForYear });
+      res.json({ success: true, year, pmPlans: sanitizePMPlans(plansForYear) });
     } catch (err: any) {
       res.status(500).json({ success: false, message: err.message });
     }
@@ -1197,6 +1232,9 @@ Respond ONLY with a JSON object:
       const targetMonth = parseInt(month, 10);
       if (isNaN(targetMonth) || targetMonth < 1 || targetMonth > 12) {
         return res.status(400).json({ success: false, message: 'Invalid month (1-12 required)' });
+      }
+      if (isBeforeDataStartYearMonth(plan.year, targetMonth)) {
+        return res.status(400).json({ success: false, message: 'ข้อมูลเริ่มต้นตั้งแต่เดือน พ.ย. 2569 (2026-11) เป็นต้นไป' });
       }
 
       const existingRecord = plan.months[targetMonth] || {
@@ -1313,17 +1351,23 @@ Respond ONLY with a JSON object:
       }
 
       if (Array.isArray(restoredTickets) && restoredTickets.length > 0) {
-        tickets = restoredTickets;
+        tickets = sanitizeTickets(restoredTickets, initialTickets);
       } else if (tickets.length === 0) {
         tickets = [...initialTickets];
       }
       if (Array.isArray(restoredMachines) && restoredMachines.length > 0) machines = restoredMachines;
-      if (Array.isArray(restoredInspections)) inspections = restoredInspections;
-      if (Array.isArray(restoredBom)) bomItems = restoredBom;
-      if (Array.isArray(restoredSpareParts)) spareParts = restoredSpareParts;
-      if (Array.isArray(restoredTx)) stockTransactions = restoredTx;
-      if (Array.isArray(restoredPM)) pmPlans = restoredPM;
-      if (Array.isArray(restoredPdm)) pdmReadings = restoredPdm;
+      if (Array.isArray(restoredInspections)) {
+        const cleanedInsp = sanitizeInspectionSheets(restoredInspections);
+        inspections = cleanedInsp.length > 0 ? cleanedInsp : generateInitialCheckSheets();
+      }
+      if (Array.isArray(restoredBom)) bomItems = sanitizeBOMItems(restoredBom, initialBOMItems);
+      if (Array.isArray(restoredSpareParts)) spareParts = sanitizeSpareParts(restoredSpareParts, initialSpareParts);
+      if (Array.isArray(restoredTx)) stockTransactions = sanitizeStockTransactions(restoredTx, initialStockTransactions);
+      if (Array.isArray(restoredPM)) {
+        const cleanedPM = sanitizePMPlans(restoredPM);
+        pmPlans = cleanedPM.length > 0 ? cleanedPM : JSON.parse(JSON.stringify(initialAnnualPMPlans));
+      }
+      if (Array.isArray(restoredPdm)) pdmReadings = sanitizePdmReadings(restoredPdm, initialPdmReadings);
 
       persistToDisk();
       broadcast('data_reset', { tickets, machines, inspections, bomItems, spareParts, stockTransactions, pmPlans, pdmReadings });
