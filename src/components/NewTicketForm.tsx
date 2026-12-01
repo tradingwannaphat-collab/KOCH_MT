@@ -27,8 +27,10 @@ import {
 } from 'lucide-react';
 import { MaintenanceTicket, UrgencyLevel, MachineAsset } from '../types/ticket';
 import { SignaturePad } from './SignaturePad';
+import { CameraQrScannerModal } from './CameraQrScannerModal';
 import { safeApiCall } from '../utils/apiClient';
 import { compressImageFile } from '../utils/imageCompressor';
+import { decodeQrFromImageFile, matchMachineFromQrText, QrMatchResult } from '../utils/qrScanner';
 
 interface NewTicketFormProps {
   onSubmit: (ticketData: Partial<MaintenanceTicket>) => Promise<{ success: boolean; ticket?: MaintenanceTicket; message?: string }>;
@@ -110,29 +112,63 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
     'ระบบหล่อเย็นไม่ทำงาน'
   ];
 
-  // Machine Tag OCR Scanning state
+  // Machine Tag QR & Camera Scanning state
   const [isScanningTag, setIsScanningTag] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [tagSearch, setTagSearch] = useState('');
+  const [cameraModalMode, setCameraModalMode] = useState<'qr_tag' | 'photo_only' | null>(null);
   const tagCameraInputRef = React.useRef<HTMLInputElement>(null);
+
+  const applyQrMatchResult = (result: QrMatchResult, capturedPhoto?: string | null) => {
+    if (capturedPhoto) {
+      setPhotos((prev) => [...prev, capturedPhoto]);
+    }
+
+    if (result.matchedMachine) {
+      handleSelectMachineAsset(result.matchedMachine);
+      setScanMessage(
+        `✓ สแกน QR สำเร็จ: ${result.matchedMachine.tagCode || ''} - ${result.matchedMachine.name} (${result.matchedMachine.code})${capturedPhoto ? ' · แนบรูปแล้ว' : ''}`
+      );
+    } else if (result.extractedCode) {
+      setMachineNo(result.extractedCode);
+      setScanMessage(
+        `✓ อ่านรหัสจาก QR ได้: "${result.extractedCode}" (ไม่พบในทะเบียน กรุณาตรวจสอบหรือเลือกจาก Drop Down)`
+      );
+    } else {
+      setScanMessage('แนบรูปป้ายเครื่องเรียบร้อย กรุณาเลือกเครื่องจักรจาก Drop Down ด้านล่าง');
+    }
+  };
 
   const handleTagPhotoCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setIsScanningTag(true);
-    setScanMessage('กำลังอ่านรูปภาพและตรวจจับหมายเลขเครื่องจักร...');
+    setScanMessage('กำลังสแกน QR Code และอ่านหมายเลขเครื่องจักรจากภาพ...');
 
     try {
-      const base64 = await compressImageFile(file, 1024, 0.72);
-      if (!base64) {
-        setIsScanningTag(false);
+      // 1. Decode QR directly on-device from original high-res photo (works 100% offline & on Vercel)
+      const [qrRawText, base64] = await Promise.all([
+        decodeQrFromImageFile(file),
+        compressImageFile(file, 1024, 0.72)
+      ]);
+
+      if (base64) {
+        setPhotos((prev) => [...prev, base64]);
+      }
+
+      if (qrRawText) {
+        const match = matchMachineFromQrText(qrRawText, machines);
+        applyQrMatchResult(match, null);
         return;
       }
 
-      // Also add compressed photo to ticket photos so technician can see the machine tag photo
-      setPhotos((prev) => [...prev, base64]);
+      if (!base64) {
+        setScanMessage('ไม่สามารถอ่านไฟล์ภาพได้ กรุณาลองใหม่อีกครั้ง');
+        return;
+      }
 
+      // 2. Fallback to backend AI OCR if image has no QR code (e.g., plain metal nameplate)
       const apiRes = await safeApiCall<{
         success: boolean;
         matchedMachine?: MachineAsset;
@@ -162,12 +198,13 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
           setScanMessage(`อ่านข้อความได้: "${data.aiResult.detectedText}" กรุณายืนยันเครื่องในช่อง Drop Down`);
         }
       } else {
-        setScanMessage('แนบรูปป้ายเครื่องเรียบร้อย กรุณาเลือกเครื่องจักรจาก Drop Down ด้านล่าง');
+        setScanMessage('ไม่พบ QR Code ในภาพ (แนบรูปไว้ในใบแจ้งซ่อมแล้ว) กรุณากด "สแกน QR จากกล้องสด" หรือเลือกจาก Drop Down');
       }
     } catch (err) {
       setScanMessage('แนบรูปป้ายเครื่องเรียบร้อย กรุณาเลือกเครื่องจักรจาก Drop Down ด้านล่าง');
     } finally {
       setIsScanningTag(false);
+      e.target.value = '';
     }
   };
 
@@ -442,41 +479,50 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
                 </span>
               </div>
 
-              {/* Action 1: Take Photo / Scan Tag */}
-              <div className="bg-white p-3 rounded-xl border border-blue-200 shadow-2xs space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              {/* Action 1: Live Camera QR Scan OR Photo Tag Scan */}
+              <div className="bg-white p-3 rounded-xl border border-blue-200 shadow-2xs space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2">
                     <div className="p-2 bg-blue-50 text-blue-600 rounded-lg shrink-0">
-                      <Camera className="w-4 h-4" />
+                      <Scan className="w-4 h-4" />
                     </div>
                     <div>
                       <div className="text-xs font-bold text-slate-800">
-                        วิธีที่ 1: ถ่ายรูปหมายเลขเครื่อง / สแกนป้าย Tag
+                        วิธีที่ 1: สแกน QR ป้ายเครื่องจากกล้องสด / ถ่ายรูปป้าย Tag
                       </div>
                       <div className="text-[11px] text-slate-500">
-                        ถ่ายภาพป้ายชื่อเครื่อง, สติ๊กเกอร์ BS หรือบาร์โค้ดหน้างาน
+                        ส่อง QR บนสติ๊กเกอร์ป้ายเครื่อง KOCH (เช่น BS-15) ระบบเลือกเครื่องและแนบรูปให้อัตโนมัติ
                       </div>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="flex items-center justify-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-xl cursor-pointer shadow-xs transition">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setCameraModalMode('qr_tag')}
+                      disabled={isScanningTag}
+                      className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs transition whitespace-nowrap"
+                    >
+                      <Scan className="w-4 h-4" />
+                      <span>สแกน QR จากกล้องสด</span>
+                    </button>
+
+                    <label className="flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl cursor-pointer transition whitespace-nowrap">
                       {isScanningTag ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>กำลังสแกนรูป...</span>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>กำลังสแกน...</span>
                         </>
                       ) : (
                         <>
-                          <Scan className="w-4 h-4" />
-                          <span>📷 ถ่ายรูปป้ายเครื่อง</span>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>อัปโหลดรูปป้าย</span>
                         </>
                       )}
                       <input
                         ref={tagCameraInputRef}
                         type="file"
                         accept="image/*"
-                        capture="environment"
                         onChange={handleTagPhotoCapture}
                         disabled={isScanningTag}
                         className="hidden"
@@ -487,15 +533,19 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
 
                 {/* Scan message banner */}
                 {scanMessage && (
-                  <div className={`text-xs p-2 rounded-lg flex items-center gap-1.5 ${
-                    scanMessage.startsWith('✓') 
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold' 
+                  <div className={`text-xs p-2.5 rounded-lg flex items-center gap-2 ${
+                    scanMessage.startsWith('✓')
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold'
+                      : isScanningTag
+                      ? 'bg-blue-50 text-blue-800 border border-blue-200'
                       : 'bg-amber-50 text-amber-800 border border-amber-200'
                   }`}>
                     {scanMessage.startsWith('✓') ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    ) : isScanningTag ? (
+                      <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
                     ) : (
-                      <Loader2 className="w-3.5 h-3.5 text-amber-600 animate-spin shrink-0" />
+                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                     )}
                     <span>{scanMessage}</span>
                   </div>
@@ -759,16 +809,25 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
             <div className="flex flex-wrap items-center justify-center gap-2.5 mb-2">
               <button
                 type="button"
+                onClick={() => setCameraModalMode('photo_only')}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>เปิดกล้องถ่ายรูปสด</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => pcPhotoInputRef.current?.click()}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
-                <span>📁 เลือกรูปจากคอมพิวเตอร์ (Browse File)</span>
+                <span>เลือกรูปจากเครื่อง (Browse File)</span>
               </button>
 
               <label className="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-medium text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-2xs">
-                <Camera className="w-4 h-4 text-slate-600" />
-                <span>ถ่ายรูปหน้างาน (มือถือ)</span>
+                <ImageIcon className="w-4 h-4 text-slate-600" />
+                <span>ถ่ายผ่านกล้องมือถือ</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -875,6 +934,31 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
           </p>
         </div>
       </form>
+
+      {/* Live Camera QR Scanner / Direct Photo Capture Modal */}
+      {cameraModalMode && (
+        <CameraQrScannerModal
+          mode={cameraModalMode}
+          machines={machines}
+          onClose={() => setCameraModalMode(null)}
+          onQrDetected={(result, capturedPhoto) => {
+            applyQrMatchResult(result, capturedPhoto);
+          }}
+          onPhotoCaptured={(photoUrl) => {
+            setPhotos((prev) => [...prev, photoUrl]);
+            if (cameraModalMode === 'qr_tag') {
+              setScanMessage('แนบรูปป้ายเครื่องเรียบร้อย (ไม่พบ QR Code) กรุณาเลือกเครื่องจักรจาก Drop Down ด้านล่าง');
+            }
+          }}
+          onFallbackFilePick={() => {
+            if (cameraModalMode === 'qr_tag') {
+              tagCameraInputRef.current?.click();
+            } else {
+              pcPhotoInputRef.current?.click();
+            }
+          }}
+        />
+      )}
 
       {/* Signature Modal */}
       {showSignModal && (
