@@ -150,9 +150,9 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
   const [showQuickCheckModal, setShowQuickCheckModal] = useState(false);
   const [checkDay, setCheckDay] = useState<number>(Math.min(currentDayNum, 31));
   const [modalResults, setModalResults] = useState<Record<number, InspectionResult>>({});
-  const [inspectorName, setInspectorName] = useState('สมเกียรติ มั่นคง');
+  const [inspectorName, setInspectorName] = useState('ณัฐดนัย เคนโพธิ์');
   const [inspectorRole, setInspectorRole] = useState<'maintenance' | 'production'>('maintenance');
-  const [supervisorName, setSupervisorName] = useState('เกียรติศักดิ์ พรหมดี');
+  const [supervisorName, setSupervisorName] = useState('วรรณพรรธน์');
   const [dayNotes, setDayNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -163,7 +163,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
 
   // Remarks and Approver edit state
   const [remarksInput, setRemarksInput] = useState(currentSheet?.remarks || '');
-  const [approverInput, setApproverInput] = useState(currentSheet?.approverName || 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน บางแสน BS)');
+  const [approverInput, setApproverInput] = useState(currentSheet?.approverName || 'วรรณพรรธน์ (หัวหน้าฝ่าย)');
   const [isSavingDetails, setIsSavingDetails] = useState(false);
 
   // Machine thumbnail fallback state & save confirmation toast
@@ -183,7 +183,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
   useEffect(() => {
     if (currentSheet) {
       setRemarksInput(currentSheet.remarks || '');
-      setApproverInput(currentSheet.approverName || 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน บางแสน BS)');
+      setApproverInput(currentSheet.approverName || 'วรรณพรรธน์ (หัวหน้าฝ่าย)');
     }
   }, [currentSheet]);
 
@@ -243,8 +243,8 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
       initialRes[it.no] = existing?.results?.[it.no] || 'pass'; // default to pass
     });
     setModalResults(initialRes);
-    setInspectorName(existing?.inspectorName || 'สมเกียรติ มั่นคง');
-    setSupervisorName(existing?.supervisorName || 'เกียรติศักดิ์ พรหมดี');
+    setInspectorName(existing?.inspectorName && existing.inspectorName !== '-' ? existing.inspectorName : 'ณัฐดนัย เคนโพธิ์');
+    setSupervisorName(existing?.supervisorName && existing.supervisorName !== '-' ? existing.supervisorName : 'วรรณพรรธน์');
     setDayNotes(existing?.notes || '');
     setShowQuickCheckModal(true);
   };
@@ -1348,7 +1348,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                   type="text"
                   value={inspectorName}
                   onChange={(e) => setInspectorName(e.target.value)}
-                  placeholder="เช่น สมเกียรติ มั่นคง (ช่างซ่อมบำรุง)"
+                  placeholder="เช่น ณัฐดนัย เคนโพธิ์"
                   className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1361,7 +1361,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                   type="text"
                   value={supervisorName}
                   onChange={(e) => setSupervisorName(e.target.value)}
-                  placeholder="เช่น เกียรติศักดิ์ พรหมดี"
+                  placeholder="เช่น วรรณพรรธน์"
                   className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                 />
               </div>

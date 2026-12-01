@@ -62,7 +62,7 @@ export const PredictiveMaintenanceManager: React.FC<PredictiveMaintenanceManager
 
   // Modal Form state
   const [formMachineId, setFormMachineId] = useState<string>('m-01');
-  const [formInspector, setFormInspector] = useState<string>('นายประสิทธิ์ (ทีม PdM)');
+  const [formInspector, setFormInspector] = useState<string>('ณัฐดนัย เคนโพธิ์');
   const [formVibration, setFormVibration] = useState<string>('2.2');
   const [formTemp, setFormTemp] = useState<string>('54');
   const [formCurrentAmp, setFormCurrentAmp] = useState<string>('10.5');
@@ -318,7 +318,7 @@ export const PredictiveMaintenanceManager: React.FC<PredictiveMaintenanceManager
         machineCode: targetMachine.code,
         machineName: targetMachine.name,
         recordedAt,
-        inspectorName: formInspector.trim() || 'เจ้าหน้าที่ซ่อมบำรุง',
+        inspectorName: formInspector.trim() || 'ณัฐดนัย เคนโพธิ์',
         vibrationRms: Math.max(0, parseFloat(formVibration) || 0),
         temperatureC: Math.max(0, parseFloat(formTemp) || 0),
         currentAmp: Math.max(0, parseFloat(formCurrentAmp) || 0),

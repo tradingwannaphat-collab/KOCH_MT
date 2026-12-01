@@ -391,7 +391,7 @@ export const NewTicketForm: React.FC<NewTicketFormProps> = ({
             </label>
             <input
               type="text"
-              placeholder="เช่น นายสมเกียรติ มั่นคง"
+              placeholder="เช่น ณัฐดนัย เคนโพธิ์"
               value={requesterName}
               onChange={(e) => setRequesterName(e.target.value)}
               className="w-full text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-800 placeholder:text-slate-400"

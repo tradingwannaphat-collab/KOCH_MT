@@ -1,4 +1,4 @@
-import type { MachineMonthlyCheckSheet } from '../types/inspection';
+import type { MachineMonthlyCheckSheet, InspectionResult } from '../types/inspection';
 import type { MachineAnnualPMPlan } from '../types/pm';
 import type { MaintenanceTicket } from '../types/ticket';
 import type { ConditionReading } from '../types/pdm';
@@ -8,6 +8,7 @@ import type { MachineBOMItem } from '../types/bom';
 /**
  * จุดเริ่มต้นการเก็บข้อมูลของระบบ KOCH Smart Maintenance:
  * เริ่มต้นตั้งแต่เดือน ตุลาคม พ.ศ. 2569 (2026-10) เป็นต้นไป
+ * ทำการตรวจสอบทุกรายการจนถึงวันที่ 01/12/2026 (2026-12-01)
  */
 export const DATA_START_YEAR = 2026;
 export const DATA_START_MONTH = 10; // ตุลาคม (October)
@@ -16,10 +17,32 @@ export const DATA_START_DATE_STR = '2026-10-01';
 export const DATA_START_LABEL_TH = 'ต.ค. 2569';
 export const DATA_START_FULL_TH = 'ตุลาคม พ.ศ. 2569 (2026)';
 
+export const DEFAULT_INSPECTOR_NAME = 'ณัฐดนัย เคนโพธิ์';
+export const DEFAULT_SUPERVISOR_NAME = 'วรรณพรรธน์';
+export const INSPECTED_THROUGH_DATE_STR = '2026-12-01';
+export const DATA_MIGRATION_VER = '2026-10-to-2026-12-01-nattadanai-wannaphat';
+
 const SHORT_THAI_MONTHS = [
   'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.',
   'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'
 ];
+
+const LEGACY_INSPECTOR_PATTERN = /สมเกียรติ|วิเชียร|ประสิทธิ์|นายเปา/;
+const LEGACY_SUPERVISOR_PATTERN = /เกียรติศักดิ์|สิรภพ/;
+
+export function normalizeInspectorName(name?: string | null): string {
+  if (!name || !name.trim()) return DEFAULT_INSPECTOR_NAME;
+  if (name.trim() === '-') return '-';
+  if (LEGACY_INSPECTOR_PATTERN.test(name)) return DEFAULT_INSPECTOR_NAME;
+  return name;
+}
+
+export function normalizeSupervisorName(name?: string | null): string {
+  if (!name || !name.trim()) return DEFAULT_SUPERVISOR_NAME;
+  if (name.trim() === '-') return '-';
+  if (LEGACY_SUPERVISOR_PATTERN.test(name)) return DEFAULT_SUPERVISOR_NAME;
+  return name;
+}
 
 export function isBeforeDataStartYearMonth(year: number, month: number): boolean {
   if (year < DATA_START_YEAR) return true;
@@ -63,9 +86,17 @@ export function getDefaultInspectionMonth(): string {
   return clampMonthStrToStart(`${y}-${m}`);
 }
 
+function getInspectedMaxDayForMonth(monthStr: string): number {
+  if (monthStr === '2026-10') return 31;
+  if (monthStr === '2026-11') return 30;
+  if (monthStr === '2026-12') return 1;
+  return 0;
+}
+
 /**
  * กรองตารางตรวจเช็คประจำวันให้เหลือเฉพาะข้อมูลตั้งแต่ 2026-10 (ต.ค. 2569) เป็นต้นไป
- * และหากยังไม่มีชีทเริ่มต้นของเดือน ต.ค. 2569 ให้เติมชีทเริ่มต้นให้ครบถ้วนโดยไม่กระทบเดือนอื่น
+ * พร้อมเติมผลการตรวจและปรับชื่อ ผู้ตรวจ (ณัฐดนัย เคนโพธิ์) / หัวหน้าฝ่าย (วรรณพรรธน์)
+ * ให้ครบทุกรายการจนถึงวันที่ 1/12/2026
  */
 export function sanitizeInspectionSheets(
   sheets: MachineMonthlyCheckSheet[],
@@ -75,23 +106,73 @@ export function sanitizeInspectionSheets(
     ? sheets.filter((s) => s && typeof s.month === 'string' && s.month >= DATA_START_MONTH_STR)
     : [];
 
+  const byId = new Map<string, MachineMonthlyCheckSheet>();
+
+  for (const sheet of filtered) {
+    const maxDay = getInspectedMaxDayForMonth(sheet.month);
+    const [yStr, mStr] = sheet.month.split('-');
+    const yearNum = parseInt(yStr, 10) || 2026;
+    const monthNum = parseInt(mStr, 10) || 10;
+    const updatedDays = { ...(sheet.days || {}) };
+
+    for (let d = 1; d <= 31; d++) {
+      const existingDay = updatedDays[d];
+      if (d <= maxDay) {
+        const isSunday = new Date(yearNum, monthNum - 1, d).getDay() === 0;
+        const nextResults: Record<number, InspectionResult> = { ...(existingDay?.results || {}) };
+        for (const it of sheet.items || []) {
+          const cur = nextResults[it.no];
+          if (cur === null || cur === undefined) {
+            nextResults[it.no] = isSunday ? 'off' : 'pass';
+          }
+        }
+        updatedDays[d] = {
+          day: d,
+          results: nextResults,
+          ticketNos: existingDay?.ticketNos || {},
+          inspectorName: isSunday ? '-' : normalizeInspectorName(existingDay?.inspectorName),
+          supervisorName: isSunday ? '-' : normalizeSupervisorName(existingDay?.supervisorName),
+          notes: existingDay?.notes || '',
+          updatedAt: existingDay?.updatedAt
+        };
+      } else if (existingDay) {
+        updatedDays[d] = {
+          ...existingDay,
+          inspectorName: existingDay.inspectorName
+            ? normalizeInspectorName(existingDay.inspectorName)
+            : '',
+          supervisorName: existingDay.supervisorName
+            ? normalizeSupervisorName(existingDay.supervisorName)
+            : ''
+        };
+      }
+    }
+
+    byId.set(sheet.id, {
+      ...sheet,
+      approverName: normalizeSupervisorName(sheet.approverName) === DEFAULT_SUPERVISOR_NAME
+        ? `${DEFAULT_SUPERVISOR_NAME} (หัวหน้าฝ่าย)`
+        : sheet.approverName,
+      days: updatedDays
+    });
+  }
+
   if (Array.isArray(seedSheets) && seedSheets.length > 0) {
-    const hasStartMonth = filtered.some((s) => s.month === DATA_START_MONTH_STR);
-    if (!hasStartMonth) {
-      const existingIds = new Set(filtered.map((s) => s.id));
-      const missingSeeds = seedSheets.filter((s) => !existingIds.has(s.id));
-      return [...missingSeeds, ...filtered];
+    for (const seed of seedSheets) {
+      if (!byId.has(seed.id)) {
+        byId.set(seed.id, seed);
+      }
     }
   }
 
-  return filtered;
+  return Array.from(byId.values());
 }
 
 /**
  * ทำความสะอาดแผน PM ประจำปี:
  * - ตัดปีที่เก่ากว่า 2026 ออก
- * - สำหรับปี 2026 (2569) ล้างข้อมูลเดือน ม.ค.–ก.ย. (เดือน 1–9) เป็น unplanned โดยคงข้อมูล ต.ค.–ธ.ค. ที่ผู้ใช้บันทึกไว้ทั้งหมด
- * - หากเดือน ต.ค. 2569 เคยถูกตั้งเป็น unplanned จากเวอร์ชันก่อนและมี seedPlans ให้คืนแผนเดือน ต.ค. 2569 อัตโนมัติ
+ * - สำหรับปี 2026 (2569) ล้างข้อมูลเดือน ม.ค.–ก.ย. (เดือน 1–9) เป็น unplanned
+ * - ปรับปรุงแผนเดือน ต.ค. และ พ.ย. 2569 รวมถึงรอบวันที่ 1/12/2026 ให้เป็นตรวจสอบแล้ว พร้อมชื่อ ณัฐดนัย เคนโพธิ์ / วรรณพรรธน์
  */
 export function sanitizePMPlans(
   plans: MachineAnnualPMPlan[],
@@ -108,34 +189,69 @@ export function sanitizePMPlans(
   return plans
     .filter((p) => p && p.year >= DATA_START_YEAR)
     .map((plan) => {
-      if (plan.year !== DATA_START_YEAR) return plan;
       const cleanedMonths = { ...plan.months };
       let changed = false;
+      const seedPlan = seedByMachine.get(`${plan.machineId}-${plan.year}`);
 
-      for (let m = 1; m < DATA_START_MONTH; m++) {
+      for (let m = 1; m <= 12; m++) {
+        if (plan.year === DATA_START_YEAR && m < DATA_START_MONTH) {
+          const rec = cleanedMonths[m];
+          if (!rec || rec.isPlanned || rec.status !== 'unplanned' || rec.actualDate) {
+            cleanedMonths[m] = {
+              month: m,
+              monthLabel: SHORT_THAI_MONTHS[m - 1],
+              isPlanned: false,
+              status: 'unplanned'
+            };
+            changed = true;
+          }
+          continue;
+        }
+
         const rec = cleanedMonths[m];
-        if (!rec || rec.isPlanned || rec.status !== 'unplanned' || rec.actualDate) {
+        const seedRec = seedPlan?.months?.[m];
+
+        // If month 10 or 11 of 2026 was unplanned/incomplete or had legacy names, sync completed inspection state
+        if (plan.year === DATA_START_YEAR && (m === 10 || m === 11)) {
+          if (seedRec && seedRec.isPlanned && (!rec || !rec.isPlanned || rec.status !== 'completed')) {
+            cleanedMonths[m] = {
+              ...seedRec,
+              actualTechnicians: [DEFAULT_INSPECTOR_NAME],
+              supervisorName: DEFAULT_SUPERVISOR_NAME
+            };
+            changed = true;
+            continue;
+          }
+        }
+
+        // For Dec 2026 week-1 machines inspected on 2026-12-01
+        if (plan.year === DATA_START_YEAR && m === 12 && seedRec?.status === 'completed' && rec?.status === 'planned') {
           cleanedMonths[m] = {
-            month: m,
-            monthLabel: SHORT_THAI_MONTHS[m - 1],
-            isPlanned: false,
-            status: 'unplanned'
+            ...seedRec,
+            actualTechnicians: [DEFAULT_INSPECTOR_NAME],
+            supervisorName: DEFAULT_SUPERVISOR_NAME
           };
           changed = true;
+          continue;
         }
-      }
 
-      // Restore October 2026 (month 10) from seed if it was previously wiped to unplanned
-      const octRec = cleanedMonths[DATA_START_MONTH];
-      const seedPlan = seedByMachine.get(`${plan.machineId}-${plan.year}`);
-      const seedOct = seedPlan?.months?.[DATA_START_MONTH];
-      if (
-        seedOct &&
-        seedOct.isPlanned &&
-        (!octRec || (!octRec.isPlanned && octRec.status === 'unplanned' && !octRec.actualDate))
-      ) {
-        cleanedMonths[DATA_START_MONTH] = seedOct;
-        changed = true;
+        if (rec && (rec.supervisorName || (rec.actualTechnicians && rec.actualTechnicians.length > 0))) {
+          const nextSup = rec.supervisorName ? normalizeSupervisorName(rec.supervisorName) : rec.supervisorName;
+          const nextTechs = rec.actualTechnicians
+            ? Array.from(new Set(rec.actualTechnicians.map((t) => normalizeInspectorName(t))))
+            : rec.actualTechnicians;
+          if (
+            nextSup !== rec.supervisorName ||
+            JSON.stringify(nextTechs) !== JSON.stringify(rec.actualTechnicians)
+          ) {
+            cleanedMonths[m] = {
+              ...rec,
+              supervisorName: nextSup,
+              actualTechnicians: nextTechs
+            };
+            changed = true;
+          }
+        }
       }
 
       return changed ? { ...plan, months: cleanedMonths } : plan;
@@ -144,7 +260,7 @@ export function sanitizePMPlans(
 
 /**
  * อัปเดตใบแจ้งซ่อมเดิมที่เก่ากว่า ต.ค. 2569 ให้เริ่มตั้งแต่ ต.ค. 2569 เป็นต้นไป
- * โดยคงใบแจ้งซ่อมที่ผู้ใช้สร้างตั้งแต่ ต.ค. 2569 เป็นต้นไปไว้ครบถ้วน
+ * พร้อมปรับชื่อผู้ตรวจ/หัวหน้าฝ่ายให้เป็นมาตรฐาน
  */
 export function sanitizeTickets(
   tickets: MaintenanceTicket[],
@@ -164,11 +280,15 @@ export function sanitizeTickets(
         result.push(updatedSeed);
         seenIds.add(updatedSeed.id);
       }
-      // Drop pre-Oct 2026 obsolete records
       continue;
     }
     if (!seenIds.has(t.id)) {
-      result.push(t);
+      const seedMatch = seedById.get(t.id);
+      if (seedMatch && LEGACY_INSPECTOR_PATTERN.test(t.requesterName || '')) {
+        result.push(seedMatch);
+      } else {
+        result.push(t);
+      }
       seenIds.add(t.id);
     }
   }
@@ -177,7 +297,8 @@ export function sanitizeTickets(
 }
 
 /**
- * อัปเดตข้อมูลตรวจวัดเชิงพยากรณ์ (PdM) ที่เก่ากว่า ต.ค. 2569 ให้เริ่มตั้งแต่ ต.ค. 2569 เป็นต้นไป
+ * อัปเดตข้อมูลตรวจวัดเชิงพยากรณ์ (PdM) ที่เก่ากว่า ต.ค. 2569 ให้เริ่มตั้งแต่ ต.ค. 2569
+ * พร้อมเติมรายการตรวจวัดครบทุกเครื่องจนถึง 1/12/2026 และปรับชื่อผู้ตรวจเป็น ณัฐดนัย เคนโพธิ์
  */
 export function sanitizePdmReadings(
   readings: ConditionReading[],
@@ -200,12 +321,23 @@ export function sanitizePdmReadings(
       continue;
     }
     if (!seenIds.has(r.id)) {
-      result.push(r);
+      result.push({
+        ...r,
+        inspectorName: normalizeInspectorName(r.inspectorName)
+      });
       seenIds.add(r.id);
     }
   }
 
-  return result.length > 0 ? result : [...seedReadings];
+  // Ensure every seed reading (covering all machines up to 2026-12-01) is present
+  for (const sr of seedReadings) {
+    if (!seenIds.has(sr.id)) {
+      result.push(sr);
+      seenIds.add(sr.id);
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -266,7 +398,10 @@ export function sanitizeStockTransactions(
       continue;
     }
     if (!seenIds.has(tx.id)) {
-      result.push(tx);
+      result.push({
+        ...tx,
+        operator: LEGACY_INSPECTOR_PATTERN.test(tx.operator || '') ? DEFAULT_INSPECTOR_NAME : tx.operator
+      });
       seenIds.add(tx.id);
     }
   }
@@ -275,7 +410,7 @@ export function sanitizeStockTransactions(
 }
 
 /**
- * ปรับวันที่ของ BOM เครื่องจักรให้เริ่มตั้งแต่ ต.ค. 2569 เป็นต้นไป โดยรักษารายการที่ผู้ใช้เพิ่ม/แก้ไขไว้
+ * ปรับวันที่และชื่อช่างผู้เปลี่ยนของ BOM เครื่องจักรให้เริ่มตั้งแต่ ต.ค. 2569 เป็นต้นไป
  */
 export function sanitizeBOMItems(
   items: MachineBOMItem[],
@@ -285,15 +420,25 @@ export function sanitizeBOMItems(
   const seedById = new Map(seedItems.map((b) => [b.id, b]));
   return items.map((item) => {
     const seed = seedById.get(item.id);
+    const normalizedHistory = (item.changeHistory || []).map((log) => ({
+      ...log,
+      technician: normalizeInspectorName(log.technician)
+    }));
+
     const hasOldDates =
       (item.lastReplacedDate && item.lastReplacedDate < DATA_START_DATE_STR) ||
       (item.nextDueDate && item.nextDueDate < DATA_START_DATE_STR) ||
       (item.createdAt && item.createdAt.slice(0, 10) < DATA_START_DATE_STR);
 
-    if (!hasOldDates) return item;
+    if (!hasOldDates) {
+      return {
+        ...item,
+        changeHistory: normalizedHistory
+      };
+    }
+
     if (seed) {
-      // Preserve any user-added logs >= 2026-10-01 while updating legacy seed dates
-      const userRecentLogs = (item.changeHistory || []).filter(
+      const userRecentLogs = normalizedHistory.filter(
         (log) => log.replacedDate >= DATA_START_DATE_STR && !seed.changeHistory.some((sl) => sl.id === log.id)
       );
       return {
@@ -311,7 +456,7 @@ export function sanitizeBOMItems(
       ...item,
       lastReplacedDate: clampDateStrToStart(item.lastReplacedDate),
       nextDueDate: clampDateStrToStart(item.nextDueDate),
-      changeHistory: (item.changeHistory || []).filter((log) => log.replacedDate >= DATA_START_DATE_STR),
+      changeHistory: normalizedHistory.filter((log) => log.replacedDate >= DATA_START_DATE_STR),
       createdAt: item.createdAt.slice(0, 10) < DATA_START_DATE_STR ? '2026-10-01T00:00:00Z' : item.createdAt,
       updatedAt: item.updatedAt.slice(0, 10) < DATA_START_DATE_STR ? '2026-10-01T00:00:00Z' : item.updatedAt
     };

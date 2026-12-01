@@ -76,7 +76,7 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
   // Modal: Record Replacement
   const [replacingItem, setReplacingItem] = useState<MachineBOMItem | null>(null);
   const [replaceDate, setReplaceDate] = useState(() => clampDateStrToStart(new Date().toISOString().split('T')[0]));
-  const [replaceTech, setReplaceTech] = useState('สมเกียรติ มั่นคง');
+  const [replaceTech, setReplaceTech] = useState('ณัฐดนัย เคนโพธิ์');
   const [replaceQty, setReplaceQty] = useState(1);
   const [replaceReason, setReplaceReason] = useState<ReplacementReason>('scheduled_pm');
   const [replaceNotes, setReplaceNotes] = useState('');
@@ -179,7 +179,7 @@ export const MachineBOMManager: React.FC<MachineBOMManagerProps> = ({
   const openReplaceModal = (item: MachineBOMItem) => {
     setReplacingItem(item);
     setReplaceDate(new Date().toISOString().split('T')[0]);
-    setReplaceTech('สมเกียรติ มั่นคง (ช่างซ่อมบำรุง)');
+    setReplaceTech('ณัฐดนัย เคนโพธิ์');
     setReplaceQty(item.quantity || 1);
     setReplaceReason('scheduled_pm');
     setReplaceNotes(`เปลี่ยนอะไหล่ ${item.partName} ตามรอบการบำรุงรักษา พร้อมตรวจสอบการติดตั้ง`);

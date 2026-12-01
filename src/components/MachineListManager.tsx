@@ -45,6 +45,14 @@ import { MachineBOMManager } from './MachineBOMManager';
 import { SparePartsManager } from './SparePartsManager';
 import { MachineRepairHistoryManager } from './MachineRepairHistoryManager';
 import { MachineTagPrintManager } from './MachineTagPrintManager';
+import {
+  RepairStatusTagModal,
+  RepairTagTarget,
+  ACTIVE_REPAIR_TICKET_STATUSES,
+  getMachineActiveTickets,
+  isMachineUnderRepair,
+  getRepairStatusThaiBadge
+} from './RepairStatusTagCard';
 import { KochLogo } from './KochLogo';
 import { exportElementToPdf } from '../utils/pdfExport';
 import { History } from 'lucide-react';
@@ -113,6 +121,8 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingMachine, setEditingMachine] = useState<MachineAsset | null>(null);
   const [inspectingMachine, setInspectingMachine] = useState<MachineAsset | null>(null);
+  const [repairTagTargets, setRepairTagTargets] = useState<RepairTagTarget[] | null>(null);
+  const [showOnlyUnderRepair, setShowOnlyUnderRepair] = useState(false);
 
   // Form state
   const [formNo, setFormNo] = useState<number>(machines.length + 1);
@@ -194,11 +204,11 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
     setIsDownloadingPdf(false);
   };
 
-  // Map active tickets count per machine
+  // Map active tickets count per machine (covers pending, acknowledged, in_progress, waiting_parts, testing)
   const activeTicketMap = useMemo(() => {
     const map: Record<string, { count: number; tickets: MaintenanceTicket[] }> = {};
     tickets.forEach((t) => {
-      if (['pending', 'in_progress', 'waiting_parts'].includes(t.status)) {
+      if (ACTIVE_REPAIR_TICKET_STATUSES.includes(t.status)) {
         if (!map[t.machineNo]) {
           map[t.machineNo] = { count: 0, tickets: [] };
         }
@@ -208,6 +218,17 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
     });
     return map;
   }, [tickets]);
+
+  // All machines currently under repair or waiting for repair (by active ticket OR machine status)
+  const underRepairTargets = useMemo<RepairTagTarget[]>(() => {
+    return machines
+      .filter((m) => isMachineUnderRepair(m, tickets))
+      .sort((a, b) => (a.no || 0) - (b.no || 0))
+      .map((m) => ({
+        machine: m,
+        activeTickets: getMachineActiveTickets(m, tickets)
+      }));
+  }, [machines, tickets]);
 
   // Extract unique process names for filter
   const uniqueProcesses = useMemo(() => {
@@ -240,11 +261,12 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
         const matchCategory = selectedCategory === 'all' || m.category === selectedCategory;
         const matchProcess = selectedProcess === 'all' || m.processName === selectedProcess;
         const matchStatus = selectedStatus === 'all' || m.status === selectedStatus;
+        const matchUnderRepair = !showOnlyUnderRepair || isMachineUnderRepair(m, tickets);
 
-        return matchSearch && matchLoc && matchCategory && matchProcess && matchStatus;
+        return matchSearch && matchLoc && matchCategory && matchProcess && matchStatus && matchUnderRepair;
       })
       .sort((a, b) => (a.no || 0) - (b.no || 0));
-  }, [machines, searchQuery, selectedLocation, selectedCategory, selectedProcess, selectedStatus]);
+  }, [machines, tickets, searchQuery, selectedLocation, selectedCategory, selectedProcess, selectedStatus, showOnlyUnderRepair]);
 
   // Summary counts
   const stats = useMemo(() => {
@@ -506,6 +528,17 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
         >
           <Tag className="w-4 h-4" />
           <span>🏷️ ป้ายติดหน้าเครื่องจักร ({machines.length} ป้าย)</span>
+          {underRepairTargets.length > 0 && (
+            <span
+              className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                activeSubTab === 'tags'
+                  ? 'bg-red-600 text-white'
+                  : 'bg-red-100 text-red-700 border border-red-200'
+              }`}
+            >
+              กำลังซ่อม {underRepairTargets.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -564,7 +597,7 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
       </div>
 
       {activeSubTab === 'tags' ? (
-        <MachineTagPrintManager machines={machines} />
+        <MachineTagPrintManager machines={machines} tickets={tickets} />
       ) : activeSubTab === 'history' ? (
         <MachineRepairHistoryManager
           machines={machines}
@@ -651,6 +684,69 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Active Repair Status Hanging Tag Alert Banner (shows automatically whenever any machine has an active repair) */}
+      {underRepairTargets.length > 0 && (
+        <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-3.5 sm:p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-extrabold tracking-wide">
+                <Wrench className="w-3.5 h-3.5" />
+                <span>กำลังซ่อม / รอซ่อม {underRepairTargets.length} เครื่อง</span>
+              </span>
+              <span className="text-xs sm:text-sm font-extrabold text-rose-950">
+                สามารถพิมพ์ป้าย Tag แขวนหน้าเครื่อง &quot;กำลังซ่อมแซม / UNDER REPAIR&quot; เพื่อแจ้งเตือนหน้างานได้ทันที
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {underRepairTargets.map((target) => {
+                const tagStr = target.machine.tagCode || target.machine.code;
+                const badge = getRepairStatusThaiBadge(target.machine, target.activeTickets);
+                return (
+                  <button
+                    key={target.machine.id}
+                    type="button"
+                    onClick={() => setRepairTagTargets([target])}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-red-600 hover:text-white text-rose-900 border border-rose-300 text-xs font-bold shadow-2xs transition cursor-pointer group"
+                    title="คลิกเพื่อพิมพ์ป้าย Tag แขวนกำลังซ่อมของเครื่องนี้"
+                  >
+                    <Tag className="w-3 h-3 text-red-600 group-hover:text-white shrink-0" />
+                    <span className="font-mono font-black">{tagStr}</span>
+                    <span className="truncate max-w-[140px]">{target.machine.name}</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 group-hover:bg-red-700 group-hover:text-white">
+                      {badge.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowOnlyUnderRepair((v) => !v)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer whitespace-nowrap ${
+                showOnlyUnderRepair
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-rose-800 border-rose-300 hover:bg-rose-100'
+              }`}
+            >
+              {showOnlyUnderRepair ? '✓ แสดงเฉพาะเครื่องกำลังซ่อม' : `กรองเฉพาะกำลังซ่อม (${underRepairTargets.length})`}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRepairTagTargets(underRepairTargets)}
+              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-4 h-4" />
+              <span>พิมพ์ป้าย Tag กำลังซ่อมทั้งหมด ({underRepairTargets.length})</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Filter and Search Bar with Category Switcher */}
       <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
@@ -794,7 +890,9 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-200 text-xs text-slate-800">
               {filteredMachines.map((m, idx) => {
-                const active = activeTicketMap[m.code];
+                const machineActiveTickets = getMachineActiveTickets(m, tickets);
+                const underRepair = isMachineUnderRepair(m, tickets);
+                const repairBadge = underRepair ? getRepairStatusThaiBadge(m, machineActiveTickets) : null;
                 const processBadge = getProcessColor(m.processName);
                 const runningNoStr = String(m.no || idx + 1).padStart(2, '0');
                 const tagCodeStr = m.tagCode || `BS-${runningNoStr}`;
@@ -804,7 +902,11 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
                   <tr
                     key={m.id}
                     className={`hover:bg-blue-50/50 transition-colors ${
-                      idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'
+                      underRepair
+                        ? 'bg-rose-50/45 border-l-4 border-l-red-600'
+                        : idx % 2 === 0
+                        ? 'bg-white'
+                        : 'bg-slate-50/40'
                     }`}
                   >
                     {/* No. */}
@@ -941,20 +1043,44 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
 
                     {/* Status */}
                     <td className="py-3 px-3 text-center">
-                      {active ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-300 animate-pulse">
-                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-                          แจ้งซ่อม {active.count} งาน
-                        </span>
-                      ) : m.status === 'active' ? (
+                      {underRepair && repairBadge ? (
+                        <div className="flex flex-col items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${
+                              repairBadge.tone === 'red'
+                                ? 'text-red-700 bg-red-100 border-red-300'
+                                : 'text-amber-800 bg-amber-100 border-amber-300'
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                repairBadge.tone === 'red' ? 'bg-red-600 animate-ping' : 'bg-amber-600'
+                              }`}
+                            />
+                            {repairBadge.label}
+                            {machineActiveTickets.length > 0 ? ` (${machineActiveTickets.length})` : ''}
+                          </span>
+                          {machineActiveTickets[0] && (
+                            <span className="font-mono text-[10px] font-bold text-slate-600">
+                              {machineActiveTickets[0].ticketNo}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRepairTagTargets([{ machine: m, activeTickets: machineActiveTickets }])
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer whitespace-nowrap"
+                            title="เปิดและพิมพ์ป้าย Tag แขวนหน้าเครื่องว่ากำลังซ่อมอยู่"
+                          >
+                            <Tag className="w-3 h-3" />
+                            <span>ป้าย Tag กำลังซ่อม</span>
+                          </button>
+                        </div>
+                      ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-500" />
                           พร้อมใช้งาน
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          <AlertTriangle className="w-3 h-3 text-amber-500" />
-                          บำรุงรักษา
                         </span>
                       )}
                     </td>
@@ -1179,14 +1305,29 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
               )}
 
               {/* Active tickets on this machine */}
-              {activeTicketMap[inspectingMachine.code] && (
+              {isMachineUnderRepair(inspectingMachine, tickets) && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-2">
-                  <div className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                    <span>งานแจ้งซ่อมที่กำลังดำเนินการ ({activeTicketMap[inspectingMachine.code].count} รายการ)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                      <span>
+                        งานแจ้งซ่อมที่กำลังดำเนินการ ({getMachineActiveTickets(inspectingMachine, tickets).length} รายการ)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tList = getMachineActiveTickets(inspectingMachine, tickets);
+                        setRepairTagTargets([{ machine: inspectingMachine, activeTickets: tList }]);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                    >
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>พิมพ์ป้าย Tag กำลังซ่อม</span>
+                    </button>
                   </div>
                   <div className="space-y-1.5">
-                    {activeTicketMap[inspectingMachine.code].tickets.map((t) => (
+                    {getMachineActiveTickets(inspectingMachine, tickets).map((t) => (
                       <div key={t.id} className="text-xs bg-white p-2 rounded-lg border border-rose-200 flex items-center justify-between">
                         <div>
                           <span className="font-mono font-bold text-slate-800">{t.ticketNo}</span>
@@ -1203,7 +1344,7 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
             </div>
 
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1215,6 +1356,21 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
                   <Wrench className="w-3.5 h-3.5" />
                   <span>แจ้งซ่อมเครื่องนี้ทันที</span>
                 </button>
+
+                {isMachineUnderRepair(inspectingMachine, tickets) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const tList = getMachineActiveTickets(inspectingMachine, tickets);
+                      setRepairTagTargets([{ machine: inspectingMachine, activeTickets: tList }]);
+                      setInspectingMachine(null);
+                    }}
+                    className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  >
+                    <Tag className="w-3.5 h-3.5" />
+                    <span>ป้าย Tag กำลังซ่อม</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1822,6 +1978,14 @@ export const MachineListManager: React.FC<MachineListManagerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modal: Printable / PDF Under Repair Hanging Tag */}
+      {repairTagTargets && repairTagTargets.length > 0 && (
+        <RepairStatusTagModal
+          targets={repairTagTargets}
+          onClose={() => setRepairTagTargets(null)}
+        />
+      )}
 
     </div>
   );

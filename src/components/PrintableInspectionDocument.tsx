@@ -508,7 +508,7 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
               ))}
 
               {/* Table Bottom Row: ผู้ตรวจสอบ (Signatures / initials per day) */}
-              <tr className="border-b border-slate-900 bg-slate-50/60">
+              <tr className="border-b border-slate-400 bg-slate-50/60">
                 <td colSpan={4} className="border-r border-slate-900 p-1 text-center font-bold text-[10px]">
                   ผู้ตรวจสอบ
                 </td>
@@ -522,6 +522,22 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
                 })}
                 <td className="border-l border-slate-900 p-0 text-center"></td>
               </tr>
+
+              {/* Table Bottom Row 2: หัวหน้าฝ่าย */}
+              <tr className="border-b border-slate-900 bg-slate-50/60">
+                <td colSpan={4} className="border-r border-slate-900 p-1 text-center font-bold text-[10px]">
+                  หัวหน้าฝ่าย
+                </td>
+                {daysArray.map((d) => {
+                  const supervisor = printMode === 'filled' ? days[d]?.supervisorName : '';
+                  return (
+                    <td key={d} className="border-r border-slate-300 p-0 text-center text-[7px] truncate max-w-[19px] last:border-r-0 font-medium text-slate-700">
+                      {supervisor ? (supervisor === '-' ? '-' : supervisor.split(' ')[0]) : ''}
+                    </td>
+                  );
+                })}
+                <td className="border-l border-slate-900 p-0 text-center"></td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -529,29 +545,29 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
         {/* Sign-off and Approval Footer matching user Image 2 */}
         <div className="border-x border-b border-slate-900 text-xs">
           <div className="grid grid-cols-12 divide-x divide-slate-900">
-            {/* ผู้จัดทำ */}
+            {/* ผู้ตรวจ / ผู้จัดทำ */}
             <div className="col-span-4 p-2.5 space-y-2">
               <div>
-                ผู้จัดทำ ..............................................................
+                ผู้ตรวจ {printMode === 'filled' ? 'ณัฐดนัย เคนโพธิ์' : '..............................................................'}
               </div>
               <div>
-                ตำแหน่ง ..............................................................
+                ตำแหน่ง {printMode === 'filled' ? 'ผู้ตรวจสอบเครื่องจักร (ฝ่ายซ่อมบำรุง)' : '..............................................................'}
               </div>
               <div>
-                วันที่ .......... / .......... / ....................
+                วันที่ {printMode === 'filled' ? '01 / 12 / 2026' : '.......... / .......... / ....................'}
               </div>
             </div>
 
-            {/* ผู้อนุมัติ */}
+            {/* หัวหน้าฝ่าย / ผู้อนุมัติ */}
             <div className="col-span-4 p-2.5 space-y-2">
               <div>
-                ผู้อนุมัติ ..............................................................
+                หัวหน้าฝ่าย {printMode === 'filled' ? 'วรรณพรรธน์' : '..............................................................'}
               </div>
               <div>
-                ตำแหน่ง ..............................................................
+                ตำแหน่ง {printMode === 'filled' ? 'หัวหน้าฝ่าย (ผู้รับรอง)' : '..............................................................'}
               </div>
               <div>
-                วันที่ .......... / .......... / ....................
+                วันที่ {printMode === 'filled' ? '01 / 12 / 2026' : '.......... / .......... / ....................'}
               </div>
             </div>
 

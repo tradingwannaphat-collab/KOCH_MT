@@ -6,6 +6,9 @@ import { safeApiCall } from '../utils/apiClient';
 import { savePersistentCache, loadSyncCache, loadAsyncCache } from '../utils/clientStorage';
 import {
   DATA_START_MONTH_STR,
+  DATA_MIGRATION_VER,
+  DEFAULT_INSPECTOR_NAME,
+  DEFAULT_SUPERVISOR_NAME,
   clampMonthStrToStart,
   getDefaultInspectionMonth,
   sanitizeInspectionSheets
@@ -89,8 +92,8 @@ export function useRealtimeInspections() {
   const [selectedMonth, setSelectedMonthState] = useState<string>(() => {
     try {
       const prevVer = localStorage.getItem(CACHE_KEY_PERIOD_VER);
-      if (prevVer !== DATA_START_MONTH_STR) {
-        localStorage.setItem(CACHE_KEY_PERIOD_VER, DATA_START_MONTH_STR);
+      if (prevVer !== DATA_MIGRATION_VER) {
+        localStorage.setItem(CACHE_KEY_PERIOD_VER, DATA_MIGRATION_VER);
         localStorage.setItem(CACHE_KEY_SELECTED_MONTH, DATA_START_MONTH_STR);
         return DATA_START_MONTH_STR;
       }
@@ -165,10 +168,11 @@ export function useRealtimeInspections() {
       );
       if (apiRes.ok && apiRes.data?.inspections && apiRes.data.inspections.length > 0) {
         hasBackendSyncedRef.current = true;
-        const cleanedIncoming = sanitizeInspectionSheets(apiRes.data.inspections);
+        const seed = generateInitialCheckSheets();
+        const cleanedIncoming = sanitizeInspectionSheets(apiRes.data.inspections, seed);
         if (cleanedIncoming.length > 0) {
           setSheets((prev) => {
-            const merged = sanitizeInspectionSheets(mergeSheetsById(prev, cleanedIncoming));
+            const merged = sanitizeInspectionSheets(mergeSheetsById(prev, cleanedIncoming), seed);
             savePersistentCache(CACHE_KEY_SHEETS, merged, true);
             return merged;
           });
@@ -368,8 +372,22 @@ export function useRealtimeInspections() {
         if (sheet.machineId === machineId && sheet.month === month) {
           const days = { ...sheet.days };
           const dayRec = days[day] || { day, results: {}, ticketNos: {}, inspectorName: '', supervisorName: '', notes: '' };
+          const stampedInspector =
+            nextStatus === 'off'
+              ? (dayRec.inspectorName || '-')
+              : nextStatus === null
+                ? dayRec.inspectorName
+                : (dayRec.inspectorName && dayRec.inspectorName !== '-' ? dayRec.inspectorName : DEFAULT_INSPECTOR_NAME);
+          const stampedSupervisor =
+            nextStatus === 'off'
+              ? (dayRec.supervisorName || '-')
+              : nextStatus === null
+                ? dayRec.supervisorName
+                : (dayRec.supervisorName && dayRec.supervisorName !== '-' ? dayRec.supervisorName : DEFAULT_SUPERVISOR_NAME);
           days[day] = {
             ...dayRec,
+            inspectorName: stampedInspector,
+            supervisorName: stampedSupervisor,
             results: {
               ...dayRec.results,
               [itemNo]: nextStatus

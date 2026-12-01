@@ -91,9 +91,9 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
   const [formPlannedScope, setFormPlannedScope] = useState<string>('');
   const [formStatus, setFormStatus] = useState<PMTaskStatus>('completed');
   const [formActualDate, setFormActualDate] = useState<string>('');
-  const [formTechLead, setFormTechLead] = useState<string>('นายประสิทธิ์ วิศวกร');
-  const [formTechAssistant, setFormTechAssistant] = useState<string>('นายเปา (ช่างไฟฟ้า)');
-  const [formSupervisor, setFormSupervisor] = useState<string>('นายเกียรติศักดิ์ พ. (ผจก.ซ่อมบำรุง)');
+  const [formTechLead, setFormTechLead] = useState<string>('ณัฐดนัย เคนโพธิ์');
+  const [formTechAssistant, setFormTechAssistant] = useState<string>('');
+  const [formSupervisor, setFormSupervisor] = useState<string>('วรรณพรรธน์');
   const [formDurationHours, setFormDurationHours] = useState<string>('2.0');
   const [formFindings, setFormFindings] = useState<string>('');
   const [formCorrectiveAction, setFormCorrectiveAction] = useState<string>('');
@@ -137,9 +137,9 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
     setFormPlannedScope(record.plannedScope || 'PM ประจำเดือน (1M Routine)');
     setFormStatus(record.status || (record.isPlanned ? 'completed' : 'unplanned'));
     setFormActualDate(clampDateStrToStart(record.actualDate || new Date().toISOString().split('T')[0]));
-    setFormTechLead(record.actualTechnicians?.[0] || 'นายประสิทธิ์ วิศวกร');
-    setFormTechAssistant(record.actualTechnicians?.[1] || 'นายเปา (ช่างไฟฟ้า)');
-    setFormSupervisor(record.supervisorName || 'นายเกียรติศักดิ์ พ.');
+    setFormTechLead(record.actualTechnicians?.[0] || 'ณัฐดนัย เคนโพธิ์');
+    setFormTechAssistant(record.actualTechnicians?.[1] || '');
+    setFormSupervisor(record.supervisorName || 'วรรณพรรธน์');
     setFormDurationHours(record.durationHours ? String(record.durationHours) : '2.0');
     setFormFindings(record.findings || 'ตรวจเช็คตามเกณฑ์มาตรฐาน ระบบทำงานปกติ ไม่พบการชำรุดรุนแรง');
     setFormCorrectiveAction(record.correctiveAction || 'อัดจาระบีลูกปืน ตรวจความตึงสายพาน และทำความสะอาดตู้คอนโทรล');
@@ -1049,26 +1049,26 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                 <div className="flex gap-4 text-center">
                   <div className="border border-slate-400 p-2 rounded w-44">
                     <div className="h-8 border-b border-dotted border-slate-400 flex items-end justify-center font-serif italic text-[10.5px]">
-                      /s/ นายประสิทธิ์ วิศวกร
+                      /s/ ณัฐดนัย เคนโพธิ์
                     </div>
-                    <div className="mt-1 font-bold">ผู้จัดทำแผน (Prepared by)</div>
-                    <div className="text-[8.5px] text-slate-500">วิศวกรซ่อมบำรุง KOCH</div>
+                    <div className="mt-1 font-bold">ผู้ตรวจ / ผู้จัดทำแผน</div>
+                    <div className="text-[8.5px] text-slate-500">ฝ่ายซ่อมบำรุง KOCH</div>
                   </div>
 
                   <div className="border border-slate-400 p-2 rounded w-44">
                     <div className="h-8 border-b border-dotted border-slate-400 flex items-end justify-center font-serif italic text-[10.5px]">
-                      /s/ นายเกียรติศักดิ์ พ.
+                      /s/ วรรณพรรธน์
                     </div>
-                    <div className="mt-1 font-bold">ผู้ตรวจสอบ (Reviewed by)</div>
-                    <div className="text-[8.5px] text-slate-500">หัวหน้าฝ่ายซ่อมบำรุง</div>
+                    <div className="mt-1 font-bold">หัวหน้าฝ่าย (รับรอง)</div>
+                    <div className="text-[8.5px] text-slate-500">หัวหน้าฝ่ายตรวจสอบ</div>
                   </div>
 
                   <div className="border border-slate-400 p-2 rounded w-44">
                     <div className="h-8 border-b border-dotted border-slate-400 flex items-end justify-center font-serif italic text-[10.5px]">
-                      /s/ ดร. สมเกียรติ ม.
+                      /s/ วรรณพรรธน์
                     </div>
                     <div className="mt-1 font-bold">ผู้อนุมัติ (Approved by)</div>
-                    <div className="text-[8.5px] text-slate-500">ผู้จัดการโรงงานบางแสน BS</div>
+                    <div className="text-[8.5px] text-slate-500">หัวหน้าฝ่าย / ผู้มีอำนาจอนุมัติ</div>
                   </div>
                 </div>
               </div>

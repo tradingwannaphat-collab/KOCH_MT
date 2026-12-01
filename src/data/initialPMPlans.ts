@@ -1,6 +1,11 @@
 import { MachineAnnualPMPlan, PMMonthRecord, PMTaskItem, PMFrequency } from '../types/pm';
 import { initialMachines } from './initialMachines';
-import { isBeforeDataStartYearMonth, clampYearToStart } from '../utils/periodConfig';
+import {
+  isBeforeDataStartYearMonth,
+  clampYearToStart,
+  DEFAULT_INSPECTOR_NAME,
+  DEFAULT_SUPERVISOR_NAME
+} from '../utils/periodConfig';
 
 export const THAI_MONTH_NAMES = [
   'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
@@ -52,7 +57,7 @@ export function getMachineDefaultFrequency(m: any): PMFrequency {
   return '1M';
 }
 
-// Generate annual PM plan for a machine in a given year (ข้อมูลเริ่มต้น ต.ค. 2569 / 2026-10 เป็นต้นไป)
+// Generate annual PM plan for a machine in a given year (ข้อมูลเริ่มต้น ต.ค. 2569 / 2026-10 เป็นต้นไป ตรวจถึง 01/12/2026)
 export function generateMachineAnnualPlan(machine: any, rawYear: number): MachineAnnualPMPlan {
   const year = clampYearToStart(rawYear);
   const defaultFreq = getMachineDefaultFrequency(machine);
@@ -96,7 +101,7 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
       }
     }
 
-    // Status logic starting from October 2026 (ต.ค. 2569) onwards
+    // Status logic starting from October 2026 (ต.ค. 2569) — completed through 01/12/2026
     let status: PMMonthRecord['status'] = 'unplanned';
     let actualDate: string | undefined = undefined;
     let actualTechnicians: string[] | undefined = undefined;
@@ -110,34 +115,31 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
       const plannedDay = Math.min(28, assignedWeek * 7 - 2);
       const plannedDate = `${year}-${monthNumStr}-${String(plannedDay).padStart(2, '0')}`;
 
-      if (year === 2026 && m === 10) {
-        // เดือนเริ่มต้นข้อมูล: ตุลาคม 2569 (ต.ค. 2569)
-        if (assignedWeek === 1) {
-          status = 'completed';
-          actualDate = `${year}-10-05`;
-          actualTechnicians = ['นายประสิทธิ์ (วิศวกร)', 'ทีมช่างซ่อมบำรุง KOCH'];
-          supervisorName = 'นายเกียรติศักดิ์ พ.';
-          durationHours = 2.0;
-          findings = 'ตรวจเช็คเปิดรอบแรก ต.ค. 2569 ระบบกลไกและไฟฟ้าปกติ';
-          correctiveAction = 'อัดจาระบีครบจุด ปรับความตึงสายพาน และทำความสะอาดตู้คอนโทรล';
-          if (machine.id === 'm-01') {
-            replacedParts = [
-              { partName: 'สายพานขับ V-Belt B-54', partNo: 'SP-BLT-B54', quantity: 2, unit: 'เส้น' }
-            ];
-          }
-        } else if (assignedWeek === 2) {
-          status = 'in_progress';
-          actualDate = `${year}-10-12`;
-          actualTechnicians = ['นายเปา (ช่างไฟฟ้า)', 'นายประสิทธิ์ (วิศวกร)'];
-          supervisorName = 'นายเกียรติศักดิ์ พ.';
-          durationHours = 1.5;
-          findings = 'อยู่ระหว่างดำเนินการตรวจเช็คระบบไฟฟ้าและชุดเกียร์รอบ ต.ค. 2569';
-          correctiveAction = 'ตรวจวัดกระแสไฟฟ้ามอเตอร์และทดสอบระบบหยุดฉุกเฉินแล้ว';
-        } else {
-          status = 'planned';
+      if (year === 2026 && (m === 10 || m === 11)) {
+        // เดือน ต.ค. และ พ.ย. 2569 ตรวจสอบและดำเนินการเสร็จสิ้นทุกรายการ
+        status = 'completed';
+        actualDate = plannedDate;
+        actualTechnicians = [DEFAULT_INSPECTOR_NAME];
+        supervisorName = DEFAULT_SUPERVISOR_NAME;
+        durationHours = 2.0;
+        findings = `ตรวจเช็คและบำรุงรักษารอบ ${THAI_MONTH_SHORT[m - 1]} 2569 ครบทุกรายการ ระบบกลไกและไฟฟ้าปกติ`;
+        correctiveAction = 'อัดจาระบีครบจุด ปรับความตึงสายพาน และทำความสะอาดตู้คอนโทรล';
+        if (machine.id === 'm-01' && m === 10) {
+          replacedParts = [
+            { partName: 'สายพานขับ V-Belt B-54', partNo: 'SP-BLT-B54', quantity: 2, unit: 'เส้น' }
+          ];
         }
+      } else if (year === 2026 && m === 12 && assignedWeek === 1) {
+        // รอบต้นเดือนธันวาคม (1/12/2026) ดำเนินการตรวจสอบแล้ว
+        status = 'completed';
+        actualDate = '2026-12-01';
+        actualTechnicians = [DEFAULT_INSPECTOR_NAME];
+        supervisorName = DEFAULT_SUPERVISOR_NAME;
+        durationHours = 2.0;
+        findings = 'ตรวจเช็ค PM รอบต้นเดือน ธ.ค. 2569 (01/12/2026) เรียบร้อย สภาพเครื่องพร้อมใช้งาน';
+        correctiveAction = 'ตรวจเช็คระบบหล่อลื่น ไฟฟ้า และระบบความปลอดภัยครบตามมาตรฐาน';
       } else {
-        // เดือนพฤศจิกายน–ธันวาคม 2569 และปี 2570+ เป็นแผนล่วงหน้า
+        // รอบถัดไปหลัง 01/12/2026 และปี 2570+ เป็นแผนล่วงหน้า
         status = 'planned';
       }
 

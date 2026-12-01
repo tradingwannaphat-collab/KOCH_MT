@@ -83,10 +83,14 @@ export const AuditComplianceCenter: React.FC<AuditComplianceCenterProps> = ({
 
   // Auditor info and signature
   const [auditorName, setAuditorName] = useState<string>(() => {
-    return localStorage.getItem('koch_iso_auditor_name') || 'ดร. ประสิทธิ์ วิศวกรรมคุณภาพ (Lead Auditor)';
+    const saved = localStorage.getItem('koch_iso_auditor_name');
+    if (saved && !/ประสิทธิ์|สมเกียรติ/.test(saved)) return saved;
+    return 'ณัฐดนัย เคนโพธิ์';
   });
   const [leadAuditorTitle, setLeadAuditorTitle] = useState<string>(() => {
-    return localStorage.getItem('koch_iso_auditor_title') || 'หัวหน้าผู้ตรวจประเมินระบบคุณภาพ ISO 9001:2015';
+    const saved = localStorage.getItem('koch_iso_auditor_title');
+    if (saved && !/หัวหน้าผู้ตรวจประเมิน/.test(saved)) return saved;
+    return 'ผู้ตรวจ (หัวหน้าฝ่ายรับรอง: วรรณพรรธน์)';
   });
   const [auditDate, setAuditDate] = useState<string>(() => {
     return clampDateStrToStart(new Date().toISOString().split('T')[0]);

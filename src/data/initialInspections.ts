@@ -8,7 +8,12 @@ import {
   InspectionResult 
 } from '../types/inspection';
 import { initialMachines } from './initialMachines';
-import { DATA_START_MONTH_STR, clampMonthStrToStart } from '../utils/periodConfig';
+import {
+  DATA_START_MONTH_STR,
+  DEFAULT_INSPECTOR_NAME,
+  DEFAULT_SUPERVISOR_NAME,
+  clampMonthStrToStart
+} from '../utils/periodConfig';
 
 export function getMachineDefaultItems(machineCode: string, machineName: string): DailyCheckItem[] {
   const code = (machineCode || '').toUpperCase();
@@ -61,7 +66,7 @@ export function createEmptyMonthSheet(
     items,
     days,
     remarks: 'ตรวจเช็คตามเกณฑ์มาตรฐานการตรวจสอบประจำวัน KOCH ก่อนเริ่มงานทุกเช้า 08:00 น. (เริ่มต้นบันทึกข้อมูล ต.ค. 2569)',
-    approverName: 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน บางแสน BS)',
+    approverName: `${DEFAULT_SUPERVISOR_NAME} (หัวหน้าฝ่าย)`,
     approvedDate: `${safeMonth}-01`,
     formCode: 'FM-MN01-04 Rev.00 Date 19/10/2026',
     createdAt: new Date().toISOString(),
@@ -69,33 +74,37 @@ export function createEmptyMonthSheet(
   };
 }
 
-// Generate seeded sheets starting from October 2026 (ตุลาคม พ.ศ. 2569)
+// Generate seeded sheets from October 2026 (2026-10) through 1 December 2026 (2026-12-01)
+// ผู้ตรวจ: ณัฐดนัย เคนโพธิ์ | หัวหน้าฝ่าย: วรรณพรรธน์
 export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
-  const currentMonth = DATA_START_MONTH_STR; // '2026-10'
-  
-  return initialMachines.map((machine, mIdx) => {
-    const sheet = createEmptyMonthSheet(machine.id, currentMonth);
-    const items = sheet.items;
-    
-    // Fill days 1 to 15 of October 2026 (2026-10-01 to 2026-10-15)
-    for (let d = 1; d <= 15; d++) {
-      const dateObj = new Date(2026, 9, d); // Month 9 = October
-      const isSunday = dateObj.getDay() === 0;
+  const seededMonths: { monthStr: string; year: number; monthIndex: number; maxDay: number }[] = [
+    { monthStr: '2026-10', year: 2026, monthIndex: 9, maxDay: 31 },  // ตุลาคม 2569 (ครบทุกวัน 1-31)
+    { monthStr: '2026-11', year: 2026, monthIndex: 10, maxDay: 30 }, // พฤศจิกายน 2569 (ครบทุกวัน 1-30)
+    { monthStr: '2026-12', year: 2026, monthIndex: 11, maxDay: 1 }   // ธันวาคม 2569 (ตรวจถึงวันที่ 1/12/2026)
+  ];
 
-      const results: Record<number, InspectionResult> = {};
-      const ticketNos: Record<number, string> = {};
+  const allSheets: MachineMonthlyCheckSheet[] = [];
 
-      for (const it of items) {
-        if (isSunday) {
-          results[it.no] = 'off'; // ■ ไม่ทำการตรวจ (วันหยุดประจำสัปดาห์)
-        } else {
-          // On machine BS-01 (Slot) on Oct 5, item 3 (Upper Cutting) had abnormal check
-          // On machine BS-02 (Cutting) on Oct 10, item 6 had abnormal pneumatic pressure
-          if (machine.tagCode === 'BS-01' && d === 5 && it.no === 3) {
+  for (const cfg of seededMonths) {
+    for (const machine of initialMachines) {
+      const sheet = createEmptyMonthSheet(machine.id, cfg.monthStr);
+      const items = sheet.items;
+
+      for (let d = 1; d <= cfg.maxDay; d++) {
+        const dateObj = new Date(cfg.year, cfg.monthIndex, d);
+        const isSunday = dateObj.getDay() === 0;
+
+        const results: Record<number, InspectionResult> = {};
+        const ticketNos: Record<number, string> = {};
+
+        for (const it of items) {
+          if (isSunday) {
+            results[it.no] = 'off'; // ■ ไม่ทำการตรวจ (วันหยุดประจำสัปดาห์)
+          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 5 && it.no === 3) {
             results[it.no] = 'abnormal'; // X
             ticketNos[it.no] = 'MN-202610-001';
             it.repairTicketNo = 'MN-202610-001';
-          } else if (machine.tagCode === 'BS-02' && d === 10 && it.no === 6) {
+          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 10 && it.no === 6) {
             results[it.no] = 'abnormal'; // X
             ticketNos[it.no] = 'MN-202610-003';
             it.repairTicketNo = 'MN-202610-003';
@@ -103,24 +112,26 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
             results[it.no] = 'pass'; // ✓
           }
         }
+
+        sheet.days[d] = {
+          day: d,
+          results,
+          ticketNos,
+          inspectorName: isSunday ? '-' : DEFAULT_INSPECTOR_NAME,
+          supervisorName: isSunday ? '-' : DEFAULT_SUPERVISOR_NAME,
+          notes: (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 5)
+            ? 'ตรวจพบ Upper Cutting หลวมคลอน แจ้งเปิดใบซ่อม MN-202610-001'
+            : (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 10)
+              ? 'ตรวจพบแรงดันลมตกเหลือ 3.5 Bar แจ้งเปิดใบซ่อม MN-202610-003'
+              : ''
+        };
       }
 
-      sheet.days[d] = {
-        day: d,
-        results,
-        ticketNos,
-        inspectorName: isSunday ? '-' : (mIdx % 2 === 0 ? 'สมเกียรติ ม.' : 'วิเชียร ก.'),
-        supervisorName: isSunday ? '-' : 'เกียรติศักดิ์ พ.',
-        notes: (machine.tagCode === 'BS-01' && d === 5)
-          ? 'ตรวจพบ Upper Cutting หลวมคลอน แจ้งเปิดใบซ่อม MN-202610-001'
-          : (machine.tagCode === 'BS-02' && d === 10)
-            ? 'ตรวจพบแรงดันลมตกเหลือ 3.5 Bar แจ้งเปิดใบซ่อม MN-202610-003'
-            : ''
-      };
+      allSheets.push(sheet);
     }
+  }
 
-    return sheet;
-  });
+  return allSheets;
 }
 
 export const initialInspectionSheets: MachineMonthlyCheckSheet[] = generateInitialCheckSheets();

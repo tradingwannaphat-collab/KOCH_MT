@@ -348,7 +348,7 @@ export function useRealtimeTickets() {
         durationText: ticketData.durationText || '',
         technicians: (ticketData.technicians && ticketData.technicians.length === 3
           ? ticketData.technicians
-          : ['ประสิทธิ์ วิศวกร', 'นายเปา (ช่างไฟฟ้า)', 'สมเกียรติ มั่นคง']) as [string, string, string],
+          : ['ณัฐดนัย เคนโพธิ์', 'วรรณพรรธน์', '']) as [string, string, string],
         requesterApproval: ticketData.requesterApproval || {
           name: ticketData.requesterName || '',
           date: '',

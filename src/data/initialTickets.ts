@@ -62,7 +62,7 @@ export const initialTickets: MaintenanceTicket[] = [
     technicians: [
       'นายประสิทธิ์ วิศวกร (ช่างผู้ปฏิบัติงาน)',
       'นายเปา (ช่างไฟฟ้า)',
-      'สมเกียรติ มั่นคง'
+      'ณัฐดนัย เคนโพธิ์'
     ],
     requesterApproval: {
       name: 'นายประสิทธิ์ วิศวกร',
@@ -77,7 +77,7 @@ export const initialTickets: MaintenanceTicket[] = [
       isSigned: true
     },
     supervisorApproval: {
-      name: 'เกียรติศักดิ์ พรหมดี (หัวหน้าแผนกซ่อมบำรุง)',
+      name: 'วรรณพรรธน์ (หัวหน้าฝ่าย)',
       date: '2026-10-02',
       time: '04:30',
       isSigned: false
@@ -183,7 +183,7 @@ export const initialTickets: MaintenanceTicket[] = [
     formCode: 'FM-MN01-03 Rev.00 Date 19/10/2026',
     requestDate: '2026-10-05',
     requestTime: '08:30',
-    requesterName: 'สมเกียรติ มั่นคง',
+    requesterName: 'ณัฐดนัย เคนโพธิ์',
     department: 'ฝ่ายผลิต',
     category: 'machine',
     machineNo: 'MA2312014',
@@ -194,7 +194,7 @@ export const initialTickets: MaintenanceTicket[] = [
       'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=500&auto=format&fit=crop&q=80'
     ],
     requesterSign: {
-      name: 'สมเกียรติ มั่นคง',
+      name: 'ณัฐดนัย เคนโพธิ์',
       date: '2026-10-05',
       time: '08:30',
       isSigned: true,
@@ -229,11 +229,11 @@ export const initialTickets: MaintenanceTicket[] = [
     durationText: '1 ชั่วโมง 30 นาที',
     technicians: [
       'ประสิทธิ์ วิศวกร (ช่างเครื่องกล)',
-      'สมเกียรติ มั่นคง (ช่างผู้ช่วย)',
-      'เกียรติศักดิ์ พรหมดี (หัวหน้าช่าง)'
+      'ณัฐดนัย เคนโพธิ์ (ช่างผู้ช่วย)',
+      'วรรณพรรธน์ (หัวหน้าฝ่าย)'
     ],
     requesterApproval: {
-      name: 'สมเกียรติ มั่นคง',
+      name: 'ณัฐดนัย เคนโพธิ์',
       date: '2026-10-05',
       time: '10:45',
       isSigned: true
@@ -245,7 +245,7 @@ export const initialTickets: MaintenanceTicket[] = [
       isSigned: true
     },
     supervisorApproval: {
-      name: 'สิรภพ ชูสิทธิ์ (ผู้จัดการโรงงาน)',
+      name: 'วรรณพรรธน์ (หัวหน้าฝ่าย)',
       date: '2026-10-05',
       time: '11:00',
       isSigned: true
@@ -254,7 +254,7 @@ export const initialTickets: MaintenanceTicket[] = [
       {
         id: 'p-s1',
         timestamp: '2026-10-05 08:30',
-        author: 'สมเกียรติ มั่นคง',
+        author: 'ณัฐดนัย เคนโพธิ์',
         role: 'ผู้ตรวจเช็คประจำวัน',
         action: 'เปิดใบแจ้งซ่อมจากผลตรวจเช็คข้อ 3 ผิดปกติ',
         notes: 'Upper Cutting หลวมคลอน มีความเสี่ยงต่อคุณภาพงานตัดกล่อง',
@@ -342,7 +342,7 @@ export const initialTickets: MaintenanceTicket[] = [
     technicians: [
       'ประสิทธิ์ วิศวกร (ช่างนิวเมติกส์)',
       'นายเปา (ช่างไฟฟ้า)',
-      'สมเกียรติ มั่นคง'
+      'ณัฐดนัย เคนโพธิ์'
     ],
     requesterApproval: {
       name: '',

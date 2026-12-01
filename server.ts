@@ -19,6 +19,8 @@ import { ConditionReading } from './src/types/pdm.ts';
 import {
   DATA_START_MONTH_STR,
   DATA_START_LABEL_TH,
+  DEFAULT_INSPECTOR_NAME,
+  DEFAULT_SUPERVISOR_NAME,
   clampMonthStrToStart,
   clampYearToStart,
   clampDateStrToStart,
@@ -604,6 +606,17 @@ async function startServer() {
       }
 
       sheet.days[day].results[Number(itemNo)] = status;
+      if (status === 'pass' || status === 'abnormal') {
+        if (!sheet.days[day].inspectorName || sheet.days[day].inspectorName === '-') {
+          sheet.days[day].inspectorName = DEFAULT_INSPECTOR_NAME;
+        }
+        if (!sheet.days[day].supervisorName || sheet.days[day].supervisorName === '-') {
+          sheet.days[day].supervisorName = DEFAULT_SUPERVISOR_NAME;
+        }
+      } else if (status === 'off') {
+        if (!sheet.days[day].inspectorName) sheet.days[day].inspectorName = '-';
+        if (!sheet.days[day].supervisorName) sheet.days[day].supervisorName = '-';
+      }
       sheet.days[day].updatedAt = new Date().toISOString();
       sheet.updatedAt = new Date().toISOString();
 

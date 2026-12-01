@@ -464,7 +464,7 @@ export const initialStockTransactions: StockTransaction[] = [
     time: '14:20',
     referenceTicketNo: 'MN-202610-001',
     machineCode: 'MA2312014',
-    operator: 'สมเกียรติ มั่นคง (ช่างเทคนิค)',
+    operator: 'ณัฐดนัย เคนโพธิ์',
     notes: 'เบิกเปลี่ยนใบมีดเซาะร่อง Slot รอบ PM ต.ค. 2569'
   },
   {
