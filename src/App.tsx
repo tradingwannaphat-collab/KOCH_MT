@@ -57,18 +57,28 @@ export default function App() {
   const {
     spareParts,
     transactions: stockTransactions,
+    isSaving: sparePartsSaving,
+    isConnected: sparePartsConnected,
+    storageMode: sparePartsStorageMode,
+    lastSyncedAt: sparePartsSyncedAt,
     createSparePart,
     updateSparePart,
     deleteSparePart,
-    adjustStock
+    adjustStock,
+    syncNow: syncSpareParts
   } = useRealtimeSpareParts();
 
   const {
     selectedYear: pmSelectedYear,
     setSelectedYear: setPmSelectedYear,
     pmPlans,
+    isSaving: pmSaving,
+    isConnected: pmConnected,
+    storageMode: pmStorageMode,
+    lastSyncedAt: pmSyncedAt,
     recordActualPM,
-    updatePlan: updatePMPlan
+    updatePlan: updatePMPlan,
+    syncNow: syncPMPlans
   } = useRealtimePM(2026);
 
   const {
@@ -83,7 +93,7 @@ export default function App() {
     toggleCell,
     updateSheetDetails,
     updateMachineItems
-  } = useRealtimeInspections();
+  } = useRealtimeInspections(pmPlans, machines);
 
   const {
     readings: pdmReadings,
@@ -223,6 +233,7 @@ export default function App() {
               <DailyInspectionManager
                 machines={machines}
                 sheets={sheets}
+                pmPlans={pmPlans}
                 currentSheet={currentSheet}
                 selectedMachineId={selectedMachineId}
                 selectedMonth={selectedMonth}
@@ -251,6 +262,11 @@ export default function App() {
                 onRecordActualPM={recordActualPM}
                 onUpdatePlan={updatePMPlan}
                 spareParts={spareParts}
+                isConnected={pmConnected || isConnected}
+                storageMode={pmStorageMode}
+                isSaving={pmSaving}
+                lastSyncedAt={pmSyncedAt}
+                onSyncNow={syncPMPlans}
                 onOpenReportTicket={handleReportIssueForMachine}
                 onViewMachineHistory={(m) => {
                   setSelectedMachineId(m.id);
@@ -308,6 +324,11 @@ export default function App() {
                 transactions={stockTransactions}
                 machines={machines}
                 tickets={tickets}
+                isConnected={sparePartsConnected || isConnected}
+                storageMode={sparePartsStorageMode}
+                isSaving={sparePartsSaving}
+                lastSyncedAt={sparePartsSyncedAt}
+                onSyncNow={syncSpareParts}
                 onCreatePart={createSparePart}
                 onUpdatePart={updateSparePart}
                 onDeletePart={deleteSparePart}

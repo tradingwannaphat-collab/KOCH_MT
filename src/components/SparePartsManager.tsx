@@ -34,7 +34,8 @@ import {
   Printer,
   ChevronRight,
   Upload,
-  Camera
+  Camera,
+  RefreshCw
 } from 'lucide-react';
 import { SparePartCategory, SparePartItemMaster, StockTransaction } from '../types/sparePart';
 import { MachineAsset, MaintenanceTicket } from '../types/ticket';
@@ -47,6 +48,11 @@ interface SparePartsManagerProps {
   transactions: StockTransaction[];
   machines: MachineAsset[];
   tickets: MaintenanceTicket[];
+  isConnected?: boolean;
+  storageMode?: 'redis' | 'server' | 'local';
+  isSaving?: boolean;
+  lastSyncedAt?: string | null;
+  onSyncNow?: () => void;
   onCreatePart: (data: Partial<SparePartItemMaster>) => Promise<any>;
   onUpdatePart: (id: string, updates: Partial<SparePartItemMaster>) => Promise<any>;
   onDeletePart: (id: string) => Promise<any>;
@@ -83,6 +89,11 @@ export const SparePartsManager: React.FC<SparePartsManagerProps> = ({
   transactions,
   machines,
   tickets,
+  isConnected = true,
+  storageMode = 'server',
+  isSaving = false,
+  lastSyncedAt = null,
+  onSyncNow,
   onCreatePart,
   onUpdatePart,
   onDeletePart,
@@ -90,6 +101,21 @@ export const SparePartsManager: React.FC<SparePartsManagerProps> = ({
   onSelectMachine,
   onOpenNewTicketForPart
 }) => {
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
+
+  const handleManualSync = async () => {
+    if (!onSyncNow) return;
+    setIsManualSyncing(true);
+    try {
+      await Promise.resolve(onSyncNow());
+    } finally {
+      setTimeout(() => setIsManualSyncing(false), 350);
+    }
+  };
+
+  const formattedSyncTime = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : null;
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -387,6 +413,43 @@ export const SparePartsManager: React.FC<SparePartsManagerProps> = ({
               <span className="text-xs text-indigo-300">
                 ระบบจัดการคลังอะไหล่สำรอง & เชื่อมโยงใบแจ้งซ่อม FM-MN01-03
               </span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
+                  isSaving
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                    : isConnected
+                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                    : 'bg-slate-700/60 text-slate-300 border-slate-600'
+                }`}
+                title={
+                  storageMode === 'redis'
+                    ? 'เชื่อมต่อ Vercel Redis สำเร็จ ข้อมูลสแปร์พาร์ทซิงค์และบันทึกถาวรข้ามอุปกรณ์อัตโนมัติ'
+                    : storageMode === 'server'
+                    ? 'เชื่อมต่อเซิร์ฟเวอร์สำเร็จ บันทึกและซิงค์ข้อมูลสแปร์พาร์ทแบบเรียลไทม์อัตโนมัติ'
+                    : 'บันทึกในอุปกรณ์นี้ (เมื่อ Deploy บน Vercel ที่มี REDIS_URL จะซิงค์เข้า Redis อัตโนมัติ)'
+                }
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isSaving ? 'bg-amber-400 animate-ping' : isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
+                  }`}
+                />
+                <span>
+                  {isSaving
+                    ? 'กำลังบันทึกสด...'
+                    : storageMode === 'redis'
+                    ? formattedSyncTime
+                      ? `LIVE SYNC (REDIS) • ${formattedSyncTime}`
+                      : 'LIVE SYNC (REDIS)'
+                    : storageMode === 'server'
+                    ? formattedSyncTime
+                      ? `LIVE SYNC • ${formattedSyncTime}`
+                      : 'LIVE SYNC พร้อมใช้งาน'
+                    : formattedSyncTime
+                    ? `LOCAL SYNC • ${formattedSyncTime}`
+                    : 'บันทึกในเครื่อง (LOCAL)'}
+                </span>
+              </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2.5">
               <Boxes className="w-6 h-6 text-indigo-400" />
@@ -398,6 +461,20 @@ export const SparePartsManager: React.FC<SparePartsManagerProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Live Sync Manual Refresh Button */}
+            {onSyncNow && (
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isManualSyncing || isSaving}
+                className="bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-300 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-emerald-500/30 transition flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-60"
+                title="ซิงค์สต๊อกสแปร์พาร์ทล่าสุดจากเซิร์ฟเวอร์ทันที"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                <span>ซิงค์สด</span>
+              </button>
+            )}
+
             {/* View History Button */}
             <button
               type="button"

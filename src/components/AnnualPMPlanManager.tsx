@@ -28,7 +28,8 @@ import {
   RotateCcw,
   Sliders,
   ExternalLink,
-  ChevronDown
+  ChevronDown,
+  RefreshCw
 } from 'lucide-react';
 import { MachineAnnualPMPlan, PMMonthRecord, PMTaskStatus, PMFrequency, PMTaskItem, PMReplacedPart } from '../types/pm';
 import { MachineAsset } from '../types/ticket';
@@ -53,6 +54,11 @@ interface AnnualPMPlanManagerProps {
   onRecordActualPM: (planId: string, month: number, payload: Partial<PMMonthRecord>) => Promise<any>;
   onUpdatePlan: (planId: string, updates: Partial<MachineAnnualPMPlan>) => Promise<any>;
   spareParts?: SparePartItemMaster[];
+  isConnected?: boolean;
+  storageMode?: 'redis' | 'server' | 'local';
+  isSaving?: boolean;
+  lastSyncedAt?: string | null;
+  onSyncNow?: () => void;
   onOpenReportTicket?: (machine: MachineAsset, notes?: string) => void;
   onViewMachineHistory?: (machine: MachineAsset) => void;
 }
@@ -65,6 +71,11 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
   onRecordActualPM,
   onUpdatePlan,
   spareParts = [],
+  isConnected = true,
+  storageMode = 'server',
+  isSaving = false,
+  lastSyncedAt = null,
+  onSyncNow,
   onOpenReportTicket,
   onViewMachineHistory
 }) => {
@@ -106,11 +117,26 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
   const printSheetRef = useRef<HTMLDivElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
-  // Available Thai years (เริ่มต้นข้อมูล ต.ค. 2569 เป็นต้นไป)
+  // Available Thai years (เริ่มต้นข้อมูล 19 ต.ค. 2569 เป็นต้นไป)
   const availableYears = [
-    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026 • เริ่ม ต.ค.)' },
+    { year: 2026, thaiYear: 2569, label: 'ปี 2569 (2026 • เริ่ม 19 ต.ค.)' },
     { year: 2027, thaiYear: 2570, label: 'ปี 2570 (2027)' }
   ];
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
+
+  const handleManualSync = async () => {
+    if (!onSyncNow) return;
+    setIsManualSyncing(true);
+    try {
+      await Promise.resolve(onSyncNow());
+    } finally {
+      setTimeout(() => setIsManualSyncing(false), 350);
+    }
+  };
+
+  const formattedSyncTime = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : null;
 
   // Ensure selected year is restricted to 2026 (2569) or 2027 (2570) and month respects Oct 2026 start
   React.useEffect(() => {
@@ -385,7 +411,44 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                 FM-MN01-02 Rev.00
               </span>
               <span className="text-xs text-slate-300">
-                โรงงานบางแสน BS (33 เครื่อง)
+                โรงงานบางแสน BS ({pmPlans.length} เครื่องในแผน PM)
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
+                  isSaving
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                    : isConnected
+                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                    : 'bg-slate-700/60 text-slate-300 border-slate-600'
+                }`}
+                title={
+                  storageMode === 'redis'
+                    ? 'เชื่อมต่อ Vercel Redis สำเร็จ แผน PM ซิงค์และบันทึกถาวรข้ามอุปกรณ์อัตโนมัติ'
+                    : storageMode === 'server'
+                    ? 'เชื่อมต่อเซิร์ฟเวอร์สำเร็จ บันทึกและซิงค์ข้อมูลแผน PM แบบเรียลไทม์อัตโนมัติ'
+                    : 'บันทึกในอุปกรณ์นี้ (เมื่อ Deploy บน Vercel ที่มี REDIS_URL จะซิงค์เข้า Redis อัตโนมัติ)'
+                }
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isSaving ? 'bg-amber-400 animate-ping' : isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'
+                  }`}
+                />
+                <span>
+                  {isSaving
+                    ? 'กำลังบันทึกสด...'
+                    : storageMode === 'redis'
+                    ? formattedSyncTime
+                      ? `LIVE SYNC (REDIS) • ${formattedSyncTime}`
+                      : 'LIVE SYNC (REDIS)'
+                    : storageMode === 'server'
+                    ? formattedSyncTime
+                      ? `LIVE SYNC • ${formattedSyncTime}`
+                      : 'LIVE SYNC พร้อมใช้งาน'
+                    : formattedSyncTime
+                    ? `LOCAL SYNC • ${formattedSyncTime}`
+                    : 'บันทึกในเครื่อง (LOCAL)'}
+                </span>
               </span>
             </div>
 
@@ -418,6 +481,20 @@ export const AnnualPMPlanManager: React.FC<AnnualPMPlanManagerProps> = ({
                 </button>
               ))}
             </div>
+
+            {/* Live Sync Manual Refresh button */}
+            {onSyncNow && (
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isManualSyncing || isSaving}
+                className="bg-slate-800 hover:bg-slate-700 active:scale-95 text-emerald-300 font-bold text-xs px-3.5 py-2.5 rounded-xl border border-emerald-500/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                title="ซิงค์ข้อมูลแผน PM ล่าสุดจากเซิร์ฟเวอร์ทันที"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                <span>ซิงค์สด</span>
+              </button>
+            )}
 
             {/* Direct PDF Download button */}
             <button

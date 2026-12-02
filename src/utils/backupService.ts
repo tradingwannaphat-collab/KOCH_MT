@@ -134,9 +134,18 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
     return { success: false, message: 'ข้อมูลในไฟล์ว่างเปล่าหรือไม่ถูกต้อง' };
   }
 
-  // 1. Store into IndexedDB + localStorage (sanitized to start from Nov 2026 onwards)
+  // 1. Store into IndexedDB + localStorage (sanitized to start from 19 Oct 2026 onwards & follow Annual PM plan)
+  let cleanedPMForInspections: any[] | undefined = undefined;
   try {
     const tasks: Promise<void>[] = [];
+    if (Array.isArray(parsed.pmPlans) && parsed.pmPlans.length > 0) {
+      const cleanedPM = sanitizePMPlans(parsed.pmPlans);
+      cleanedPMForInspections = cleanedPM;
+      const p26 = cleanedPM.filter((p: any) => p.year === 2026);
+      const p27 = cleanedPM.filter((p: any) => p.year === 2027);
+      if (p26.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2026, p26, true));
+      if (p27.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2027, p27, true));
+    }
     if (Array.isArray(parsed.tickets) && parsed.tickets.length > 0) {
       tasks.push(savePersistentCache(CACHE_KEYS.TICKETS, sanitizeTickets(parsed.tickets, initialTickets), true));
     }
@@ -144,7 +153,7 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
       tasks.push(savePersistentCache(CACHE_KEYS.MACHINES, parsed.machines, true));
     }
     if (Array.isArray(parsed.inspections) && parsed.inspections.length > 0) {
-      const cleanedInsp = sanitizeInspectionSheets(parsed.inspections);
+      const cleanedInsp = sanitizeInspectionSheets(parsed.inspections, undefined, cleanedPMForInspections);
       tasks.push(
         savePersistentCache(
           CACHE_KEYS.INSPECTIONS,
@@ -156,10 +165,10 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
     if (Array.isArray(parsed.bomItems) && parsed.bomItems.length > 0) {
       tasks.push(savePersistentCache(CACHE_KEYS.BOM, sanitizeBOMItems(parsed.bomItems, initialBOMItems), true));
     }
-    if (Array.isArray(parsed.spareParts) && parsed.spareParts.length > 0) {
+    if (Array.isArray(parsed.spareParts)) {
       tasks.push(savePersistentCache(CACHE_KEYS.SPARE_PARTS, sanitizeSpareParts(parsed.spareParts, initialSpareParts), true));
     }
-    if (Array.isArray(parsed.stockTransactions) && parsed.stockTransactions.length > 0) {
+    if (Array.isArray(parsed.stockTransactions)) {
       tasks.push(
         savePersistentCache(
           CACHE_KEYS.STOCK_TX,
@@ -167,13 +176,6 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
           true
         )
       );
-    }
-    if (Array.isArray(parsed.pmPlans) && parsed.pmPlans.length > 0) {
-      const cleanedPM = sanitizePMPlans(parsed.pmPlans);
-      const p26 = cleanedPM.filter((p: any) => p.year === 2026);
-      const p27 = cleanedPM.filter((p: any) => p.year === 2027);
-      if (p26.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2026, p26, true));
-      if (p27.length > 0) tasks.push(savePersistentCache(CACHE_KEYS.PM_2027, p27, true));
     }
     if (Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0) {
       tasks.push(
@@ -185,14 +187,78 @@ export async function restoreFullSystemBackup(jsonText: string): Promise<{ succe
     console.error('[KOCH Backup] Error writing to persistent storage', e);
   }
 
-  // 2. Try syncing with backend API if available
+  // 2. Sync with backend API (Vercel Redis or Express) using chunked per-collection requests
+  //    so large photo backups (>4.5MB Vercel Hobby limit) NEVER hit 413 Payload Too Large!
   try {
-    fetch('/api/restore-data', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(parsed)
-    }).catch(() => {});
-  } catch (e) {}
+    const postCollection = async (collection: string, items: any[]) => {
+      const MAX_CHUNK_BYTES = 1_400_000;
+      const chunks: any[][] = [];
+      let currentChunk: any[] = [];
+      let currentBytes = 0;
+
+      for (const item of items) {
+        const size = JSON.stringify(item).length;
+        if (currentChunk.length > 0 && currentBytes + size > MAX_CHUNK_BYTES) {
+          chunks.push(currentChunk);
+          currentChunk = [item];
+          currentBytes = size;
+        } else {
+          currentChunk.push(item);
+          currentBytes += size;
+        }
+      }
+      if (currentChunk.length > 0 || items.length === 0) {
+        chunks.push(currentChunk);
+      }
+
+      for (let i = 0; i < chunks.length; i++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        try {
+          await fetch('/api/restore-collection', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              collection,
+              mode: i === 0 ? 'replace' : 'append',
+              data: chunks[i]
+            }),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+    };
+
+    // Order matters: pmPlans before inspections so inspection sanitization has latest PM plan
+    if (Array.isArray(parsed.pmPlans) && parsed.pmPlans.length > 0) {
+      await postCollection('pmPlans', parsed.pmPlans);
+    }
+    if (Array.isArray(parsed.machines) && parsed.machines.length > 0) {
+      await postCollection('machines', parsed.machines);
+    }
+    if (Array.isArray(parsed.tickets)) {
+      await postCollection('tickets', parsed.tickets);
+    }
+    if (Array.isArray(parsed.spareParts)) {
+      await postCollection('spareParts', parsed.spareParts);
+    }
+    if (Array.isArray(parsed.stockTransactions)) {
+      await postCollection('stockTransactions', parsed.stockTransactions);
+    }
+    if (Array.isArray(parsed.bomItems)) {
+      await postCollection('bomItems', parsed.bomItems);
+    }
+    if (Array.isArray(parsed.pdmReadings)) {
+      await postCollection('pdmReadings', parsed.pdmReadings);
+    }
+    if (Array.isArray(parsed.inspections) && parsed.inspections.length > 0) {
+      await postCollection('inspections', parsed.inspections);
+    }
+  } catch (e) {
+    console.warn('[KOCH Backup] Backend restore skipped or timed out:', e);
+  }
 
   // 3. Broadcast custom event
   try {

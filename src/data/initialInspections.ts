@@ -65,22 +65,22 @@ export function createEmptyMonthSheet(
     month: safeMonth,
     items,
     days,
-    remarks: 'ตรวจเช็คตามเกณฑ์มาตรฐานการตรวจสอบประจำวัน KOCH ก่อนเริ่มงานทุกเช้า 08:00 น. (เริ่มต้นบันทึกข้อมูล ต.ค. 2569)',
+    remarks: 'ตรวจเช็คตามเกณฑ์มาตรฐานการตรวจสอบประจำวัน KOCH ก่อนเริ่มงานทุกเช้า 08:00 น. (เริ่มตรวจสอบ 19 ต.ค. 2569)',
     approverName: `${DEFAULT_SUPERVISOR_NAME} (หัวหน้าฝ่าย)`,
-    approvedDate: `${safeMonth}-01`,
+    approvedDate: safeMonth === '2026-10' ? '2026-10-19' : `${safeMonth}-01`,
     formCode: 'FM-MN01-04 Rev.00 Date 19/10/2026',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 }
 
-// Generate seeded sheets from October 2026 (2026-10) through 1 December 2026 (2026-12-01)
-// ผู้ตรวจ: ณัฐดนัย เคนโพธิ์ | หัวหน้าฝ่าย: วรรณพรรธน์
+// Generate seeded sheets starting from 19 October 2026 (19/10/2026) through 1 December 2026 (2026-12-01)
+// เฉพาะเครื่องที่มีในแผน PM ประจำปีของเดือนนั้น | ผู้ตรวจ: ณัฐดนัย เคนโพธิ์ | หัวหน้าฝ่าย: วรรณพรรธน์
 export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
-  const seededMonths: { monthStr: string; year: number; monthIndex: number; maxDay: number }[] = [
-    { monthStr: '2026-10', year: 2026, monthIndex: 9, maxDay: 31 },  // ตุลาคม 2569 (ครบทุกวัน 1-31)
-    { monthStr: '2026-11', year: 2026, monthIndex: 10, maxDay: 30 }, // พฤศจิกายน 2569 (ครบทุกวัน 1-30)
-    { monthStr: '2026-12', year: 2026, monthIndex: 11, maxDay: 1 }   // ธันวาคม 2569 (ตรวจถึงวันที่ 1/12/2026)
+  const seededMonths: { monthStr: string; year: number; monthIndex: number; startDay: number; maxDay: number }[] = [
+    { monthStr: '2026-10', year: 2026, monthIndex: 9, startDay: 19, maxDay: 31 }, // ตุลาคม 2569 (เริ่มตรวจ 19-31)
+    { monthStr: '2026-11', year: 2026, monthIndex: 10, startDay: 1, maxDay: 30 }, // พฤศจิกายน 2569 (ครบทุกวัน 1-30)
+    { monthStr: '2026-12', year: 2026, monthIndex: 11, startDay: 1, maxDay: 1 }   // ธันวาคม 2569 (ตรวจถึงวันที่ 1/12/2026)
   ];
 
   const allSheets: MachineMonthlyCheckSheet[] = [];
@@ -90,7 +90,16 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
       const sheet = createEmptyMonthSheet(machine.id, cfg.monthStr);
       const items = sheet.items;
 
-      for (let d = 1; d <= cfg.maxDay; d++) {
+      // แอร์ Office (หมวด office) ไม่มีในแผน PM เดือน ต.ค. และ พ.ย. (PM รอบ 3 เดือน: มี.ค., มิ.ย., ก.ย., ธ.ค.) -> ไม่ต้องตรวจสอบ
+      const isPlannedInMonth =
+        machine.category === 'office' ? (cfg.monthIndex + 1) % 3 === 0 : true;
+
+      if (!isPlannedInMonth) {
+        allSheets.push(sheet);
+        continue;
+      }
+
+      for (let d = cfg.startDay; d <= cfg.maxDay; d++) {
         const dateObj = new Date(cfg.year, cfg.monthIndex, d);
         const isSunday = dateObj.getDay() === 0;
 
@@ -100,11 +109,11 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
         for (const it of items) {
           if (isSunday) {
             results[it.no] = 'off'; // ■ ไม่ทำการตรวจ (วันหยุดประจำสัปดาห์)
-          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 5 && it.no === 3) {
+          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 21 && it.no === 3) {
             results[it.no] = 'abnormal'; // X
             ticketNos[it.no] = 'MN-202610-001';
             it.repairTicketNo = 'MN-202610-001';
-          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 10 && it.no === 6) {
+          } else if (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 24 && it.no === 6) {
             results[it.no] = 'abnormal'; // X
             ticketNos[it.no] = 'MN-202610-003';
             it.repairTicketNo = 'MN-202610-003';
@@ -119,9 +128,9 @@ export function generateInitialCheckSheets(): MachineMonthlyCheckSheet[] {
           ticketNos,
           inspectorName: isSunday ? '-' : DEFAULT_INSPECTOR_NAME,
           supervisorName: isSunday ? '-' : DEFAULT_SUPERVISOR_NAME,
-          notes: (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 5)
+          notes: (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-01' && d === 21)
             ? 'ตรวจพบ Upper Cutting หลวมคลอน แจ้งเปิดใบซ่อม MN-202610-001'
-            : (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 10)
+            : (cfg.monthStr === '2026-10' && machine.tagCode === 'BS-02' && d === 24)
               ? 'ตรวจพบแรงดันลมตกเหลือ 3.5 Bar แจ้งเปิดใบซ่อม MN-202610-003'
               : ''
         };

@@ -5,7 +5,7 @@ import { initialTickets } from '../data/initialTickets';
 import { safeApiCall } from '../utils/apiClient';
 
 import { savePersistentCache, loadSyncCache, loadAsyncCache, idbDelete } from '../utils/clientStorage';
-import { sanitizeTickets, clampDateStrToStart } from '../utils/periodConfig';
+import { DATA_MIGRATION_VER, sanitizeTickets, clampDateStrToStart } from '../utils/periodConfig';
 
 // Simple sound synthesis for notifications on real-time events
 function playNotificationSound(type: 'new' | 'update' = 'update') {
@@ -41,17 +41,32 @@ function playNotificationSound(type: 'new' | 'update' = 'update') {
 
 const CACHE_KEY_TICKETS = 'koch_tickets_cache_v2';
 const CACHE_KEY_MACHINES = 'koch_machines_cache_v2';
+const TICKETS_MIGRATION_KEY = 'koch_tickets_migration_ver';
+
+function hasTicketsMigrationChanged(): boolean {
+  try {
+    return localStorage.getItem(TICKETS_MIGRATION_KEY) !== DATA_MIGRATION_VER;
+  } catch {
+    return false;
+  }
+}
 
 export function useRealtimeTickets() {
+  const needsMigrationRef = useRef<boolean>(hasTicketsMigrationChanged());
+
   const [tickets, setTickets] = useState<MaintenanceTicket[]>(() => {
-    const cached = loadSyncCache<MaintenanceTicket[]>(CACHE_KEY_TICKETS);
-    if (Array.isArray(cached) && cached.length > 0) return sanitizeTickets(cached, initialTickets);
+    if (!needsMigrationRef.current) {
+      const cached = loadSyncCache<MaintenanceTicket[]>(CACHE_KEY_TICKETS);
+      if (Array.isArray(cached) && cached.length > 0) return sanitizeTickets(cached, initialTickets);
+    }
     return initialTickets;
   });
 
   const [machines, setMachines] = useState<MachineAsset[]>(() => {
-    const cached = loadSyncCache<MachineAsset[]>(CACHE_KEY_MACHINES);
-    if (Array.isArray(cached) && cached.length > 0) return cached;
+    if (!needsMigrationRef.current) {
+      const cached = loadSyncCache<MachineAsset[]>(CACHE_KEY_MACHINES);
+      if (Array.isArray(cached) && cached.length > 0) return cached;
+    }
     return initialMachines;
   });
 
@@ -64,14 +79,22 @@ export function useRealtimeTickets() {
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
 
+  const hasTicketsHydratedRef = useRef(false);
+  const hasMachinesHydratedRef = useRef(false);
   const hasLocalTicketsMutationRef = useRef(false);
   const hasBackendTicketsSyncedRef = useRef(false);
   const hasLocalMachinesMutationRef = useRef(false);
   const hasBackendMachinesSyncedRef = useRef(false);
   const isStaticHostRef = useRef(false);
+  const isServerlessModeRef = useRef(false);
 
   // Hydrate from IndexedDB on mount (handles larger datasets with photos beyond 5MB localStorage limit)
   useEffect(() => {
+    if (needsMigrationRef.current) {
+      hasTicketsHydratedRef.current = true;
+      hasMachinesHydratedRef.current = true;
+      return;
+    }
     let active = true;
     loadAsyncCache<MaintenanceTicket[]>(CACHE_KEY_TICKETS).then((stored) => {
       if (!active) return;
@@ -83,6 +106,7 @@ export function useRealtimeTickets() {
       ) {
         setTickets(sanitizeTickets(stored, initialTickets));
       }
+      hasTicketsHydratedRef.current = true;
     });
     loadAsyncCache<MachineAsset[]>(CACHE_KEY_MACHINES).then((stored) => {
       if (!active) return;
@@ -94,21 +118,24 @@ export function useRealtimeTickets() {
       ) {
         setMachines(stored);
       }
+      hasMachinesHydratedRef.current = true;
     });
     return () => {
       active = false;
     };
   }, []);
 
-  // Persist tickets to IndexedDB + localStorage
+  // Persist tickets to IndexedDB + localStorage only after hydration completes
   useEffect(() => {
+    if (!hasTicketsHydratedRef.current) return;
     if (tickets && tickets.length > 0) {
       savePersistentCache(CACHE_KEY_TICKETS, tickets, true);
     }
   }, [tickets]);
 
-  // Persist machines to IndexedDB + localStorage
+  // Persist machines to IndexedDB + localStorage only after hydration completes
   useEffect(() => {
+    if (!hasMachinesHydratedRef.current) return;
     if (machines && machines.length > 0) {
       savePersistentCache(CACHE_KEY_MACHINES, machines, true);
     }
@@ -118,7 +145,7 @@ export function useRealtimeTickets() {
   const fetchTickets = useCallback(async () => {
     try {
       const apiRes = await safeApiCall<{ tickets?: MaintenanceTicket[] }>('/api/tickets');
-      if (apiRes.ok && apiRes.data?.tickets && apiRes.data.tickets.length > 0) {
+      if (apiRes.ok && Array.isArray(apiRes.data?.tickets)) {
         hasBackendTicketsSyncedRef.current = true;
         isStaticHostRef.current = false;
         const cleaned = sanitizeTickets(apiRes.data.tickets, initialTickets);
@@ -126,6 +153,22 @@ export function useRealtimeTickets() {
         savePersistentCache(CACHE_KEY_TICKETS, cleaned, true);
       } else if (!apiRes.ok) {
         isStaticHostRef.current = true;
+        if (needsMigrationRef.current) {
+          needsMigrationRef.current = false;
+          try {
+            localStorage.setItem(TICKETS_MIGRATION_KEY, DATA_MIGRATION_VER);
+          } catch {}
+          const [storedTickets, storedMachines] = await Promise.all([
+            loadAsyncCache<MaintenanceTicket[]>(CACHE_KEY_TICKETS),
+            loadAsyncCache<MachineAsset[]>(CACHE_KEY_MACHINES)
+          ]);
+          if (Array.isArray(storedTickets) && storedTickets.length > 0 && !hasLocalTicketsMutationRef.current) {
+            setTickets(sanitizeTickets(storedTickets, initialTickets));
+          }
+          if (Array.isArray(storedMachines) && storedMachines.length > 0 && !hasLocalMachinesMutationRef.current) {
+            setMachines(storedMachines);
+          }
+        }
       }
     } catch (err) {
       console.warn('Failed to fetch tickets:', err);
@@ -137,10 +180,16 @@ export function useRealtimeTickets() {
   const fetchMachines = useCallback(async () => {
     try {
       const apiRes = await safeApiCall<{ machines?: MachineAsset[] }>('/api/machines');
-      if (apiRes.ok && apiRes.data?.machines && apiRes.data.machines.length > 0) {
+      if (apiRes.ok && Array.isArray(apiRes.data?.machines) && apiRes.data.machines.length > 0) {
         hasBackendMachinesSyncedRef.current = true;
         setMachines(apiRes.data.machines);
         savePersistentCache(CACHE_KEY_MACHINES, apiRes.data.machines, true);
+        if (needsMigrationRef.current && hasBackendTicketsSyncedRef.current) {
+          needsMigrationRef.current = false;
+          try {
+            localStorage.setItem(TICKETS_MIGRATION_KEY, DATA_MIGRATION_VER);
+          } catch {}
+        }
       }
     } catch (err) {
       console.warn('Failed to fetch machines:', err);
@@ -153,7 +202,7 @@ export function useRealtimeTickets() {
     let pollInterval: ReturnType<typeof setInterval>;
 
     function connectSSE() {
-      if (isStaticHostRef.current) return;
+      if (isStaticHostRef.current || isServerlessModeRef.current) return;
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
       }
@@ -166,9 +215,16 @@ export function useRealtimeTickets() {
         setIsConnected(true);
       };
 
-      es.addEventListener('connected', () => {
+      es.addEventListener('connected', (event: MessageEvent) => {
         isStaticHostRef.current = false;
         setIsConnected(true);
+        try {
+          const payload = JSON.parse(event.data || '{}');
+          if (payload?.mode === 'serverless-redis') {
+            isServerlessModeRef.current = true;
+            es.close();
+          }
+        } catch {}
       });
 
       es.addEventListener('ticket_created', (event: MessageEvent) => {
@@ -262,9 +318,13 @@ export function useRealtimeTickets() {
       });
 
       es.onerror = () => {
-        setIsConnected(false);
         es.close();
-        // On static hosts (like Vercel) without backend API, do not spam reconnect loops
+        if (isServerlessModeRef.current) {
+          setIsConnected(true);
+          return;
+        }
+        setIsConnected(false);
+        // On static hosts without backend API, do not spam reconnect loops
         if (!isStaticHostRef.current) {
           retryTimeout = setTimeout(connectSSE, 5000);
         }

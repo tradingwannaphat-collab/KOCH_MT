@@ -1,5 +1,5 @@
 import express from 'express';
-import { createClient } from 'redis';
+import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
@@ -36,16 +36,6 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-let redisClient: ReturnType<typeof createClient> | null = null;
-
-async function getRedis() {
-  if (!redisClient) {
-    redisClient = createClient({ url: process.env.REDIS_URL });
-    redisClient.on('error', (e) => console.error('[Redis]', e));
-  }
-  if (!redisClient.isOpen) await redisClient.connect();
-  return redisClient;
-}
 
 async function startServer() {
   const app = express();
@@ -56,95 +46,100 @@ async function startServer() {
 
   // Persistent File-backed database on disk (survives dev server restarts & reloads)
   const DATA_DIR = path.join(__dirname, 'data_storage');
-  const REDIS_KEY = 'koch_mt_db';
-  let dirty = false;
+  const DB_FILE = path.join(DATA_DIR, 'app_db.json');
 
-  function buildState(p: any) {
-    p = p || {};
-    const has = (v: any) => Array.isArray(v) && v.length > 0;
-    const cleanedInsp = Array.isArray(p.inspections)
-      ? sanitizeInspectionSheets(p.inspections, initialInspectionSheets) : [];
-    const cleanedPM = Array.isArray(p.pmPlans)
-      ? sanitizePMPlans(p.pmPlans, initialAnnualPMPlans) : [];
-    return {
-      tickets: has(p.tickets) ? sanitizeTickets(p.tickets, initialTickets) : initialTickets,
-      machines: has(p.machines) ? p.machines : initialMachines,
-      inspections: cleanedInsp.length > 0 ? cleanedInsp : initialInspectionSheets,
-      bomItems: has(p.bomItems) ? sanitizeBOMItems(p.bomItems, initialBOMItems) : initialBOMItems,
-      spareParts: has(p.spareParts) ? sanitizeSpareParts(p.spareParts, initialSpareParts) : initialSpareParts,
-      stockTransactions: has(p.stockTransactions)
-        ? sanitizeStockTransactions(p.stockTransactions, initialStockTransactions) : initialStockTransactions,
-      pmPlans: cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans,
-      pdmReadings: has(p.pdmReadings) ? sanitizePdmReadings(p.pdmReadings, initialPdmReadings) : initialPdmReadings
-    };
-  }
-
-  let tickets: MaintenanceTicket[] = [...initialTickets];
-  let machines: MachineAsset[] = [...initialMachines];
-  let inspections: MachineMonthlyCheckSheet[] = [...initialInspectionSheets];
-  let bomItems: MachineBOMItem[] = [...initialBOMItems];
-  let spareParts: SparePartItemMaster[] = [...initialSpareParts];
-  let stockTransactions: StockTransaction[] = [...initialStockTransactions];
-  let pmPlans: MachineAnnualPMPlan[] = [...initialAnnualPMPlans];
-  let pdmReadings: ConditionReading[] = [...initialPdmReadings];
-
-  async function loadFromRedis() {
+  function loadStoredData() {
     try {
-      const r = await getRedis();
-      const raw = await r.get(REDIS_KEY);
-      const s = buildState(raw ? JSON.parse(raw) : null);
-      tickets = [...s.tickets];
-      machines = [...s.machines];
-      inspections = [...s.inspections];
-      bomItems = [...s.bomItems];
-      spareParts = [...s.spareParts];
-      stockTransactions = [...s.stockTransactions];
-      pmPlans = [...s.pmPlans];
-      pdmReadings = [...s.pdmReadings];
-    } catch (e) {
-      console.warn('[KOCH DB] Redis read failed:', e);
-    }
-    dirty = false;
-  }
+      if (fs.existsSync(DB_FILE)) {
+        const raw = fs.readFileSync(DB_FILE, 'utf-8');
+        const parsed = JSON.parse(raw);
+        console.log('[KOCH DB] Loaded persistent database from disk successfully.');
+        const loadedTickets = Array.isArray(parsed.tickets) && parsed.tickets.length > 0
+          ? sanitizeTickets(parsed.tickets, initialTickets)
+          : initialTickets;
+        const loadedMachines = Array.isArray(parsed.machines) && parsed.machines.length > 0
+          ? parsed.machines
+          : initialMachines;
+        const cleanedPM = Array.isArray(parsed.pmPlans) ? sanitizePMPlans(parsed.pmPlans) : [];
+        const loadedPM = cleanedPM.length > 0 ? cleanedPM : initialAnnualPMPlans;
+        const cleanedInspections = Array.isArray(parsed.inspections)
+          ? sanitizeInspectionSheets(parsed.inspections, undefined, loadedPM)
+          : [];
+        const loadedInspections = cleanedInspections.length > 0
+          ? cleanedInspections
+          : initialInspectionSheets;
+        const loadedBOM = Array.isArray(parsed.bomItems) && parsed.bomItems.length > 0
+          ? sanitizeBOMItems(parsed.bomItems, initialBOMItems)
+          : initialBOMItems;
+        const loadedSpareParts = Array.isArray(parsed.spareParts)
+          ? sanitizeSpareParts(parsed.spareParts, initialSpareParts)
+          : initialSpareParts;
+        const loadedStockTx = Array.isArray(parsed.stockTransactions)
+          ? sanitizeStockTransactions(parsed.stockTransactions, initialStockTransactions)
+          : initialStockTransactions;
+        const loadedPdm = Array.isArray(parsed.pdmReadings) && parsed.pdmReadings.length > 0
+          ? sanitizePdmReadings(parsed.pdmReadings, initialPdmReadings)
+          : initialPdmReadings;
 
-  async function saveToRedis() {
-    try {
-      const r = await getRedis();
-      await r.set(REDIS_KEY, JSON.stringify({
-        tickets, machines, inspections, bomItems, spareParts,
-        stockTransactions, pmPlans, pdmReadings,
-        lastSaved: new Date().toISOString()
-      }));
-    } catch (e) {
-      console.error('[KOCH DB] Redis write failed:', e);
-    }
-    dirty = false;
-  }
-
-  // ชื่อเดิม เพื่อไม่ต้องแก้ทุกจุดที่เรียกใช้: แค่ติดธงว่ามีการเปลี่ยนแปลง
-  function persistToDisk() {
-    dirty = true;
-  }
-
-  // โหลดข้อมูลล่าสุดจาก Redis ก่อนทุก request และบันทึกก่อนตอบกลับถ้ามีการแก้ไข
-  app.use('/api', async (req, res, next) => {
-    if (req.path === '/events') return next();
-    await loadFromRedis();
-    const originalJson = res.json.bind(res);
-    (res as any).json = (body: any) => {
-      if (dirty) {
-        saveToRedis().finally(() => originalJson(body));
-      } else {
-        originalJson(body);
+        return {
+          tickets: loadedTickets,
+          machines: loadedMachines,
+          inspections: loadedInspections,
+          bomItems: loadedBOM,
+          spareParts: loadedSpareParts,
+          stockTransactions: loadedStockTx,
+          pmPlans: loadedPM,
+          pdmReadings: loadedPdm
+        };
       }
-      return res;
+    } catch (e) {
+      console.warn('[KOCH DB] Could not read app_db.json, using seed defaults:', e);
+    }
+    return {
+      tickets: initialTickets,
+      machines: initialMachines,
+      inspections: initialInspectionSheets,
+      bomItems: initialBOMItems,
+      spareParts: initialSpareParts,
+      stockTransactions: initialStockTransactions,
+      pmPlans: initialAnnualPMPlans,
+      pdmReadings: initialPdmReadings
     };
-    next();
-  });
- 
+  }
+
+  const stored = loadStoredData();
+  let tickets: MaintenanceTicket[] = [...stored.tickets];
+  let machines: MachineAsset[] = [...stored.machines];
+  let inspections: MachineMonthlyCheckSheet[] = [...stored.inspections];
+  let bomItems: MachineBOMItem[] = [...stored.bomItems];
+  let spareParts: SparePartItemMaster[] = [...stored.spareParts];
+  let stockTransactions: StockTransaction[] = [...stored.stockTransactions];
+  let pmPlans: MachineAnnualPMPlan[] = [...stored.pmPlans];
+  let pdmReadings: ConditionReading[] = [...stored.pdmReadings];
+
+  function persistToDisk() {
+    try {
+      if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(DB_FILE, JSON.stringify({
+        tickets,
+        machines,
+        inspections,
+        bomItems,
+        spareParts,
+        stockTransactions,
+        pmPlans,
+        pdmReadings,
+        lastSaved: new Date().toISOString()
+      }, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('[KOCH DB] Error persisting data to disk:', err);
+    }
+  }
 
   // Ensure disk file exists immediately with current data
-
+  persistToDisk();
 
   // SSE Client connections
   type SSEClient = { id: number; res: express.Response };
@@ -193,6 +188,17 @@ async function startServer() {
 
     req.on('close', () => {
       sseClients = sseClients.filter((c) => c.id !== clientId);
+    });
+  });
+
+  // Health & Storage Status endpoint
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      success: true,
+      storage: 'server',
+      configured: true,
+      connected: true,
+      lastSaved: new Date().toISOString()
     });
   });
 
@@ -506,7 +512,8 @@ async function startServer() {
       let sheet = inspections.find((s) => s.machineId === machineId && s.month === month);
       if (!sheet) {
         // Auto-create month sheet for this machine and year-month if it doesn't exist yet
-        sheet = createEmptyMonthSheet(machineId, month);
+        const matchedMachine = machines.find((m) => m.id === machineId);
+        sheet = createEmptyMonthSheet(machineId, month, matchedMachine);
         inspections.push(sheet);
         persistToDisk();
         broadcast('inspection_created', sheet);
@@ -519,7 +526,7 @@ async function startServer() {
       if (filtered.length === 0) {
         // Auto-create empty sheets for all machines for this newly selected month across years
         for (const m of machines) {
-          const newSheet = createEmptyMonthSheet(m.id, month);
+          const newSheet = createEmptyMonthSheet(m.id, month, m);
           inspections.push(newSheet);
         }
         persistToDisk();
@@ -559,7 +566,8 @@ async function startServer() {
 
       let sheet = inspections.find((s) => s.machineId === machineId && s.month === month);
       if (!sheet) {
-        sheet = createEmptyMonthSheet(machineId, month);
+        const matchedMachine = machines.find((m) => m.id === machineId);
+        sheet = createEmptyMonthSheet(machineId, month, matchedMachine);
         inspections.push(sheet);
       }
 
@@ -592,7 +600,8 @@ async function startServer() {
       
       let sheet = inspections.find((s) => s.machineId === machineId && s.month === month);
       if (!sheet) {
-        sheet = createEmptyMonthSheet(machineId, month);
+        const matchedMachine = machines.find((m) => m.id === machineId);
+        sheet = createEmptyMonthSheet(machineId, month, matchedMachine);
         inspections.push(sheet);
       }
 
@@ -684,7 +693,8 @@ async function startServer() {
       });
 
       if (!affectedSheet) {
-        affectedSheet = createEmptyMonthSheet(machineId, month);
+        const matchedMachine = machines.find((m) => m.id === machineId);
+        affectedSheet = createEmptyMonthSheet(machineId, month, matchedMachine);
         affectedSheet.items = sanitizedItems;
         inspections.push(affectedSheet);
       }
@@ -1033,9 +1043,14 @@ Respond ONLY with a JSON object:
       const status: 'in_stock' | 'low_stock' | 'out_of_stock' = 
         qty <= 0 ? 'out_of_stock' : qty <= min ? 'low_stock' : 'in_stock';
 
+      const requestedId = typeof req.body.id === 'string' && req.body.id.trim() ? req.body.id.trim() : '';
+      const resolvedId = requestedId && !spareParts.some((p) => p.id === requestedId)
+        ? requestedId
+        : `sp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
       const now = new Date();
       const newPart: SparePartItemMaster = {
-        id: `sp-${Date.now()}`,
+        id: resolvedId,
         partNo: partNo.trim().toUpperCase(),
         name: name.trim(),
         spec: spec.trim(),
@@ -1239,6 +1254,7 @@ Respond ONLY with a JSON object:
         notes,
         isPlanned,
         plannedWeek,
+        plannedDate,
         plannedScope
       } = req.body;
 
@@ -1263,27 +1279,47 @@ Respond ONLY with a JSON object:
         status: 'planned'
       };
 
-      plan.months[targetMonth] = {
+      const nextIsPlanned = isPlanned !== undefined ? Boolean(isPlanned) : existingRecord.isPlanned;
+      const nextStatus = !nextIsPlanned
+        ? 'unplanned'
+        : (status || existingRecord.status || 'completed');
+
+      let resolvedActualDate: string | undefined;
+      if (nextStatus === 'unplanned' || nextStatus === 'planned') {
+        resolvedActualDate = undefined;
+      } else if (actualDate !== undefined && actualDate !== null && String(actualDate).trim() !== '') {
+        resolvedActualDate = String(actualDate);
+      } else {
+        resolvedActualDate = existingRecord.actualDate || new Date().toISOString().split('T')[0];
+      }
+
+      const updatedMonthRecord: any = {
         ...existingRecord,
-        isPlanned: isPlanned !== undefined ? isPlanned : existingRecord.isPlanned,
+        isPlanned: nextIsPlanned,
         plannedWeek: plannedWeek !== undefined ? plannedWeek : existingRecord.plannedWeek,
+        plannedDate: plannedDate !== undefined ? plannedDate : existingRecord.plannedDate,
         plannedScope: plannedScope !== undefined ? plannedScope : existingRecord.plannedScope,
-        status: status || existingRecord.status || 'completed',
-        actualDate: actualDate !== undefined ? actualDate : (existingRecord.actualDate || new Date().toISOString().split('T')[0]),
-        actualTechnicians: actualTechnicians || existingRecord.actualTechnicians,
-        supervisorName: supervisorName || existingRecord.supervisorName,
+        status: nextStatus,
+        actualTechnicians: actualTechnicians !== undefined ? actualTechnicians : existingRecord.actualTechnicians,
+        supervisorName: supervisorName !== undefined ? supervisorName : existingRecord.supervisorName,
         durationHours: durationHours !== undefined ? parseFloat(durationHours) : existingRecord.durationHours,
         findings: findings !== undefined ? findings : existingRecord.findings,
         correctiveAction: correctiveAction !== undefined ? correctiveAction : existingRecord.correctiveAction,
-        replacedParts: replacedParts || existingRecord.replacedParts,
-        tasks: tasks || existingRecord.tasks,
+        replacedParts: replacedParts !== undefined ? replacedParts : existingRecord.replacedParts,
+        tasks: tasks !== undefined ? tasks : existingRecord.tasks,
         notes: notes !== undefined ? notes : existingRecord.notes
       };
 
+      if (resolvedActualDate) {
+        updatedMonthRecord.actualDate = resolvedActualDate;
+      } else {
+        delete updatedMonthRecord.actualDate;
+      }
+
+      plan.months[targetMonth] = updatedMonthRecord;
       plan.updatedAt = new Date().toISOString();
       pmPlans[index] = plan;
 
-      persistToDisk();
       broadcast('pm_plan_updated', plan);
       res.json({ success: true, plan, updatedMonth: targetMonth });
     } catch (err: any) {
@@ -1351,6 +1387,81 @@ Respond ONLY with a JSON object:
     });
   });
 
+  // Per-collection chunked restore endpoint (parity with Vercel Serverless API)
+  app.post('/api/restore-collection', (req, res) => {
+    try {
+      const { collection, mode = 'replace', data: incoming } = req.body || {};
+      if (!collection || !Array.isArray(incoming)) {
+        return res.status(400).json({ success: false, message: 'Invalid collection restore payload' });
+      }
+
+      const mergeById = <T extends { id?: string }>(existing: T[], added: T[]): T[] => {
+        const map = new Map<string, T>();
+        for (const item of existing) if (item?.id) map.set(item.id, item);
+        for (const item of added) if (item?.id) map.set(item.id, item);
+        return Array.from(map.values());
+      };
+
+      let count = 0;
+      switch (collection) {
+        case 'machines':
+          machines = mode === 'append' ? mergeById(machines, incoming) : incoming;
+          count = machines.length;
+          break;
+        case 'tickets': {
+          const base = mode === 'append' ? mergeById(tickets, incoming) : incoming;
+          tickets = sanitizeTickets(base, initialTickets);
+          count = tickets.length;
+          break;
+        }
+        case 'pmPlans': {
+          const base = mode === 'append' ? mergeById(pmPlans, incoming) : incoming;
+          pmPlans = sanitizePMPlans(base);
+          count = pmPlans.length;
+          break;
+        }
+        case 'inspections': {
+          const base = mode === 'append' ? mergeById(inspections, incoming) : incoming;
+          inspections = sanitizeInspectionSheets(base, undefined, pmPlans);
+          count = inspections.length;
+          break;
+        }
+        case 'spareParts': {
+          const base = mode === 'append' ? mergeById(spareParts, incoming) : incoming;
+          spareParts = sanitizeSpareParts(base, initialSpareParts);
+          count = spareParts.length;
+          break;
+        }
+        case 'stockTransactions': {
+          const base = mode === 'append' ? mergeById(stockTransactions, incoming) : incoming;
+          stockTransactions = sanitizeStockTransactions(base, initialStockTransactions);
+          count = stockTransactions.length;
+          break;
+        }
+        case 'bomItems': {
+          const base = mode === 'append' ? mergeById(bomItems, incoming) : incoming;
+          bomItems = sanitizeBOMItems(base, initialBOMItems);
+          count = bomItems.length;
+          break;
+        }
+        case 'pdmReadings': {
+          const base = mode === 'append' ? mergeById(pdmReadings, incoming) : incoming;
+          pdmReadings = sanitizePdmReadings(base, initialPdmReadings);
+          count = pdmReadings.length;
+          break;
+        }
+        default:
+          return res.status(400).json({ success: false, message: 'Unknown collection' });
+      }
+
+      persistToDisk();
+      broadcast('data_reset', { tickets, machines, inspections, bomItems, spareParts, stockTransactions, pmPlans, pdmReadings });
+      res.json({ success: true, collection, count });
+    } catch (err: any) {
+      res.status(500).json({ success: false, message: err.message });
+    }
+  });
+
   // Full Database Restore Endpoint
   app.post('/api/restore-data', (req, res) => {
     try {
@@ -1375,17 +1486,17 @@ Respond ONLY with a JSON object:
         tickets = [...initialTickets];
       }
       if (Array.isArray(restoredMachines) && restoredMachines.length > 0) machines = restoredMachines;
+      if (Array.isArray(restoredPM)) {
+        const cleanedPM = sanitizePMPlans(restoredPM);
+        pmPlans = cleanedPM.length > 0 ? cleanedPM : JSON.parse(JSON.stringify(initialAnnualPMPlans));
+      }
       if (Array.isArray(restoredInspections)) {
-        const cleanedInsp = sanitizeInspectionSheets(restoredInspections);
+        const cleanedInsp = sanitizeInspectionSheets(restoredInspections, undefined, pmPlans);
         inspections = cleanedInsp.length > 0 ? cleanedInsp : generateInitialCheckSheets();
       }
       if (Array.isArray(restoredBom)) bomItems = sanitizeBOMItems(restoredBom, initialBOMItems);
       if (Array.isArray(restoredSpareParts)) spareParts = sanitizeSpareParts(restoredSpareParts, initialSpareParts);
       if (Array.isArray(restoredTx)) stockTransactions = sanitizeStockTransactions(restoredTx, initialStockTransactions);
-      if (Array.isArray(restoredPM)) {
-        const cleanedPM = sanitizePMPlans(restoredPM);
-        pmPlans = cleanedPM.length > 0 ? cleanedPM : JSON.parse(JSON.stringify(initialAnnualPMPlans));
-      }
       if (Array.isArray(restoredPdm)) pdmReadings = sanitizePdmReadings(restoredPdm, initialPdmReadings);
 
       persistToDisk();
@@ -1398,7 +1509,8 @@ Respond ONLY with a JSON object:
           machines: machines.length,
           inspections: inspections.length,
           bomItems: bomItems.length,
-          spareParts: spareParts.length
+          spareParts: spareParts.length,
+          pmPlans: pmPlans.length
         }
       });
     } catch (err: any) {

@@ -11,12 +11,16 @@ import {
 import { KochLogo } from './KochLogo';
 import { PrintableInspectionDocument, PrintableInspectionDocumentHandle } from './PrintableInspectionDocument';
 import { Language, translations, SUPPORTED_LANGUAGES, DEFAULT_ITEMS_I18N } from '../i18n/translations';
+import { MachineAnnualPMPlan } from '../types/pm';
 import {
   DATA_START_YEAR,
+  DATA_START_DAY,
   DATA_START_MONTH_STR,
   DATA_START_LABEL_TH,
   clampMonthStrToStart,
-  isBeforeDataStartYearMonth
+  isBeforeDataStartYearMonth,
+  isBeforeDataStartDate,
+  isMachinePlannedInPMForMonth
 } from '../utils/periodConfig';
 import { 
   ClipboardCheck, 
@@ -70,7 +74,7 @@ export const THAI_MONTHS_LIST: InspectionMonthInfo[] = [
 ];
 
 export const AVAILABLE_INSPECTION_YEARS = [
-  { year: 2026, thaiYear: 2569, label: 'พ.ศ. 2569 (2026) — เริ่ม พ.ย.' },
+  { year: 2026, thaiYear: 2569, label: 'พ.ศ. 2569 (2026) — เริ่ม 19 ต.ค.' },
   { year: 2027, thaiYear: 2570, label: 'พ.ศ. 2570 (2027) ★', highlighted: true },
   { year: 2028, thaiYear: 2571, label: 'พ.ศ. 2571 (2028) ★', highlighted: true },
   { year: 2029, thaiYear: 2572, label: 'พ.ศ. 2572 (2029)' },
@@ -82,6 +86,7 @@ export const AVAILABLE_INSPECTION_YEARS = [
 interface DailyInspectionManagerProps {
   machines: MachineAsset[];
   sheets: MachineMonthlyCheckSheet[];
+  pmPlans?: MachineAnnualPMPlan[];
   currentSheet?: MachineMonthlyCheckSheet;
   selectedMachineId: string;
   selectedMonth: string;
@@ -110,6 +115,7 @@ interface DailyInspectionManagerProps {
 export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
   machines,
   sheets,
+  pmPlans,
   currentSheet,
   selectedMachineId,
   selectedMonth,
@@ -130,6 +136,7 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
   const currentMachine = machines.find((m) => m.id === selectedMachineId) || machines[0];
   const today = new Date();
   const currentDayNum = today.getDate(); // 1..31
+  const [showOnlyPMMachines, setShowOnlyPMMachines] = useState(true);
 
   // View Mode: 'matrix' (ตารางตรวจ) vs 'print' (หน้าพิมพ์แบบตรวจเช็ค FM-MN01-04)
   const [activeView, setActiveView] = useState<'matrix' | 'print'>('matrix');
@@ -236,6 +243,8 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
 
   // Open Quick Check Modal for specific day
   const handleOpenDayModal = (day: number) => {
+    const safeMonthForCheck = clampMonthStrToStart(selectedMonth || DATA_START_MONTH_STR);
+    if (isBeforeDataStartDate(safeMonthForCheck, day)) return;
     setCheckDay(day);
     const existing = daysRecord[day];
     const initialRes: Record<number, InspectionResult> = {};
@@ -437,6 +446,32 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
   };
 
   const daysArray = Array.from({ length: 31 }, (_, i) => i + 1);
+  const safeQuickCheckDay =
+    safeSelectedMonth === DATA_START_MONTH_STR && currentDayNum < DATA_START_DAY
+      ? DATA_START_DAY
+      : Math.min(currentDayNum, 31);
+
+  // Machines scheduled in the Annual PM Plan for the selected month
+  const plannedMachinesForMonth = machines.filter((m) =>
+    isMachinePlannedInPMForMonth(m.id, safeSelectedMonth, pmPlans)
+  );
+  const visibleMachines = showOnlyPMMachines && plannedMachinesForMonth.length > 0
+    ? plannedMachinesForMonth
+    : machines;
+  const isCurrentMachineInPM = currentMachine
+    ? isMachinePlannedInPMForMonth(currentMachine.id, safeSelectedMonth, pmPlans)
+    : true;
+
+  // Auto-select first planned machine when filter hides the currently selected machine
+  useEffect(() => {
+    if (
+      showOnlyPMMachines &&
+      plannedMachinesForMonth.length > 0 &&
+      !plannedMachinesForMonth.some((m) => m.id === selectedMachineId)
+    ) {
+      onSelectMachine(plannedMachinesForMonth[0].id);
+    }
+  }, [showOnlyPMMachines, safeSelectedMonth, selectedMachineId, plannedMachinesForMonth.length]);
 
   const sheetToUse = currentSheet || sheets.find((s) => s.machineId === selectedMachineId) || sheets[0];
 
@@ -613,11 +648,12 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
 
           {/* Quick Check Today */}
           <button
-            onClick={() => handleOpenDayModal(currentDayNum <= 31 ? currentDayNum : 1)}
-            className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
+            onClick={() => handleOpenDayModal(safeQuickCheckDay)}
+            disabled={!isCurrentMachineInPM}
+            className="flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{t.todayCheckButton} ({t.modalDateLabel} {currentDayNum})</span>
+            <span>{t.todayCheckButton} ({t.modalDateLabel} {safeQuickCheckDay})</span>
           </button>
 
           {/* Direct PDF Export + Print View switch */}
@@ -792,14 +828,28 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
         </div>
       </div>
 
-      {/* Machine Selector Bar: Horizontal Chips for all 33 Machines */}
+      {/* Machine Selector Bar: Filtered by Annual PM Plan for Selected Month */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-3 sm:p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 px-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Building2 className="w-4 h-4 text-slate-500" />
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-              {t.selectMachineTitle} ({machines.length} รายการ)
+              {t.selectMachineTitle} ({visibleMachines.length}/{machines.length} รายการ)
             </span>
+            <button
+              type="button"
+              onClick={() => setShowOnlyPMMachines((prev) => !prev)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                showOnlyPMMachines
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+              }`}
+              title="ตัวที่ไม่มีในแผน PM ประจำปีของเดือนนี้ไม่ต้องตรวจสอบ"
+            >
+              {showOnlyPMMachines
+                ? `เฉพาะเครื่องในแผน PM เดือนนี้ (${plannedMachinesForMonth.length} เครื่อง)`
+                : `แสดงทั้งหมด (${machines.length} เครื่อง)`}
+            </button>
           </div>
 
           <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
@@ -812,9 +862,10 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
 
         {/* Scrollable list of machines */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-1 scrollbar-thin">
-          {machines.map((m) => {
+          {visibleMachines.map((m) => {
             const isSelected = m.id === selectedMachineId;
             const isOffice = m.category === 'office';
+            const inPM = isMachinePlannedInPMForMonth(m.id, safeSelectedMonth, pmPlans);
             return (
               <button
                 key={m.id}
@@ -822,6 +873,8 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                 className={`flex items-center gap-2 px-3 py-2 rounded-xl text-left transition shrink-0 border ${
                   isSelected
                     ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                    : !inPM
+                    ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-400 border-dashed border-slate-200'
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                 }`}
               >
@@ -837,9 +890,20 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                   {m.tagCode || `BS-${String(m.no || 0).padStart(2, '0')}`}
                 </span>
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold leading-tight truncate max-w-[130px]">
-                    {m.name}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold leading-tight truncate max-w-[130px]">
+                      {m.name}
+                    </span>
+                    {!inPM && (
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                          isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        ไม่ต้องตรวจ
+                      </span>
+                    )}
+                  </div>
                   <span
                     className={`text-[10px] truncate max-w-[130px] font-mono ${
                       isSelected ? 'text-blue-100' : 'text-slate-500'
@@ -853,6 +917,23 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
           })}
         </div>
       </div>
+
+      {/* Notice banner when viewing a machine NOT in the Annual PM Plan for this month */}
+      {!isCurrentMachineInPM && currentMachine && (
+        <div className="bg-slate-100 border border-slate-300 rounded-2xl p-4 flex items-center gap-3 text-slate-700">
+          <div className="p-2 bg-white rounded-xl border border-slate-200 text-slate-500 shrink-0">
+            <Info className="w-5 h-5" />
+          </div>
+          <div className="text-xs leading-relaxed">
+            <div className="font-bold text-slate-900">
+              เครื่องจักร {currentMachine.tagCode} ({currentMachine.name}) ไม่มีในแผน PM ประจำปีเดือน {currentMonthInfo.thaiName} {currentThaiYear}
+            </div>
+            <p className="text-slate-600 mt-0.5">
+              ตามข้อกำหนดของระบบ ตัวที่ไม่มีในแผน PM ประจำปีไม่ต้องทำการตรวจสอบประจำวัน หากต้องการเปิดใช้งานตรวจเช็ค ให้เพิ่มกำหนดการในหน้า &ldquo;แผน PM ประจำปี&rdquo;
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Abnormal Alert (if any defects detected in this sheet) */}
       {abnormalCount > 0 && (
@@ -969,13 +1050,28 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
               <tr className="bg-slate-800 text-white text-[10px] font-mono">
                 {daysArray.map((d) => {
                   const isCurrentDay = d === currentDayNum;
+                  const beforeStart = isBeforeDataStartDate(safeSelectedMonth, d);
                   return (
                     <th
                       key={d}
-                      onClick={() => handleOpenDayModal(d)}
-                      title={`คลิกเพื่อบันทึกการตรวจเช็คทั้งหมดสำหรับวันที่ ${d}`}
-                      className={`py-1.5 px-0.5 text-center w-7 border-r border-slate-700 cursor-pointer transition hover:bg-blue-600 ${
-                        isCurrentDay ? 'bg-blue-600 font-black text-white' : ''
+                      onClick={() => {
+                        if (!beforeStart && isCurrentMachineInPM) handleOpenDayModal(d);
+                      }}
+                      title={
+                        beforeStart
+                          ? `ยังไม่เริ่มตรวจ (เริ่มตรวจสอบ ${DATA_START_LABEL_TH})`
+                          : !isCurrentMachineInPM
+                          ? 'เครื่องจักรนี้ไม่มีในแผน PM เดือนนี้'
+                          : `คลิกเพื่อบันทึกการตรวจเช็คทั้งหมดสำหรับวันที่ ${d}`
+                      }
+                      className={`py-1.5 px-0.5 text-center w-7 border-r border-slate-700 transition ${
+                        beforeStart
+                          ? 'bg-slate-900/70 text-slate-500 cursor-not-allowed'
+                          : !isCurrentMachineInPM
+                          ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                          : isCurrentDay
+                          ? 'bg-blue-600 font-black text-white cursor-pointer hover:bg-blue-500'
+                          : 'cursor-pointer hover:bg-blue-600'
                       }`}
                     >
                       {d}
@@ -1009,13 +1105,16 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
 
                   {/* 31 days check cells */}
                   {daysArray.map((d) => {
-                    const status = daysRecord[d]?.results?.[item.no];
+                    const beforeStart = isBeforeDataStartDate(safeSelectedMonth, d);
+                    const isDisabledCell = beforeStart || !isCurrentMachineInPM;
+                    const status = isDisabledCell ? null : daysRecord[d]?.results?.[item.no];
                     const isToday = d === currentDayNum;
 
                     return (
                       <td
                         key={d}
                         onClick={() => {
+                          if (isDisabledCell) return;
                           if (currentMachine) {
                             const currentVal = status || null;
                             onToggleCell(currentMachine.id, selectedMonth, d, item.no, currentVal);
@@ -1030,29 +1129,45 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                             triggerSaveToast(`วันที่ ${d} ข้อ ${item.no} → ${nextLabel}`);
                           }
                         }}
-                        title={`วันที่ ${d} - ข้อ ${item.no}: คลิกเพื่อเปลี่ยนสถานะ (ปกติ / ผิดปกติ / ไม่ตรวจ)`}
-                        className={`p-0 text-center border-r border-slate-200 cursor-pointer select-none transition ${
-                          isToday ? 'bg-blue-50/40' : ''
-                        } hover:bg-blue-100/60`}
+                        title={
+                          beforeStart
+                            ? `ยังไม่เริ่มตรวจ (เริ่มตรวจสอบ ${DATA_START_LABEL_TH})`
+                            : !isCurrentMachineInPM
+                            ? 'เครื่องจักรนี้ไม่มีในแผน PM เดือนนี้ — ไม่ต้องตรวจ'
+                            : `วันที่ ${d} - ข้อ ${item.no}: คลิกเพื่อเปลี่ยนสถานะ (ปกติ / ผิดปกติ / ไม่ตรวจ)`
+                        }
+                        className={`p-0 text-center border-r border-slate-200 select-none transition ${
+                          isDisabledCell
+                            ? 'bg-slate-100/80 text-slate-300 cursor-not-allowed'
+                            : isToday
+                            ? 'bg-blue-50/40 cursor-pointer hover:bg-blue-100/60'
+                            : 'cursor-pointer hover:bg-blue-100/60'
+                        }`}
                       >
                         <div className="h-8 flex items-center justify-center">
-                          {status === 'pass' && (
-                            <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">
-                              /
-                            </span>
-                          )}
-                          {status === 'abnormal' && (
-                            <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black flex items-center justify-center text-xs animate-bounce shadow-xs">
-                              x
-                            </span>
-                          )}
-                          {status === 'off' && (
-                            <span className="w-4 h-4 rounded-xs bg-slate-300 text-slate-700 font-bold flex items-center justify-center text-[10px]">
-                              ■
-                            </span>
-                          )}
-                          {!status && (
-                            <span className="text-slate-300 text-xs hover:text-slate-400">·</span>
+                          {beforeStart ? (
+                            <span className="text-slate-300 text-[10px]">—</span>
+                          ) : (
+                            <>
+                              {status === 'pass' && (
+                                <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-xs">
+                                  /
+                                </span>
+                              )}
+                              {status === 'abnormal' && (
+                                <span className="w-5 h-5 rounded-full bg-rose-600 text-white font-black flex items-center justify-center text-xs animate-bounce shadow-xs">
+                                  x
+                                </span>
+                              )}
+                              {status === 'off' && (
+                                <span className="w-4 h-4 rounded-xs bg-slate-300 text-slate-700 font-bold flex items-center justify-center text-[10px]">
+                                  ■
+                                </span>
+                              )}
+                              {!status && (
+                                <span className="text-slate-300 text-xs hover:text-slate-400">·</span>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -1078,13 +1193,26 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                   {t.colInspector} ({t.inspectedByMaintenance})
                 </td>
                 {daysArray.map((d) => {
-                  const inspector = daysRecord[d]?.inspectorName;
+                  const beforeStart = isBeforeDataStartDate(safeSelectedMonth, d);
+                  const inspector = beforeStart || !isCurrentMachineInPM ? '' : daysRecord[d]?.inspectorName;
                   return (
                     <td
                       key={d}
-                      onClick={() => handleOpenDayModal(d)}
-                      className="py-1 px-0.5 text-center border-r border-slate-200 text-[9px] font-medium text-slate-600 truncate max-w-[32px] cursor-pointer hover:bg-blue-50"
-                      title={inspector ? `ผู้ตรวจ: ${inspector}` : `คลิกเพื่อลงชื่อผู้ตรวจวันที่ ${d}`}
+                      onClick={() => {
+                        if (!beforeStart && isCurrentMachineInPM) handleOpenDayModal(d);
+                      }}
+                      className={`py-1 px-0.5 text-center border-r border-slate-200 text-[9px] font-medium truncate max-w-[32px] ${
+                        beforeStart || !isCurrentMachineInPM
+                          ? 'bg-slate-100/70 text-slate-300 cursor-not-allowed'
+                          : 'text-slate-600 cursor-pointer hover:bg-blue-50'
+                      }`}
+                      title={
+                        beforeStart
+                          ? `เริ่มตรวจสอบ ${DATA_START_LABEL_TH}`
+                          : inspector
+                          ? `ผู้ตรวจ: ${inspector}`
+                          : `คลิกเพื่อลงชื่อผู้ตรวจวันที่ ${d}`
+                      }
                     >
                       {inspector ? inspector.split(' ')[0] : '-'}
                     </td>
@@ -1099,13 +1227,26 @@ export const DailyInspectionManager: React.FC<DailyInspectionManagerProps> = ({
                   {t.colSupervisor} (รับรอง)
                 </td>
                 {daysArray.map((d) => {
-                  const supervisor = daysRecord[d]?.supervisorName;
+                  const beforeStart = isBeforeDataStartDate(safeSelectedMonth, d);
+                  const supervisor = beforeStart || !isCurrentMachineInPM ? '' : daysRecord[d]?.supervisorName;
                   return (
                     <td
                       key={d}
-                      onClick={() => handleOpenDayModal(d)}
-                      className="py-1 px-0.5 text-center border-r border-slate-200 text-[9px] font-medium text-slate-600 truncate max-w-[32px] cursor-pointer hover:bg-blue-50"
-                      title={supervisor ? `หัวหน้าฝ่าย: ${supervisor}` : `คลิกเพื่อลงชื่อหัวหน้าฝ่ายวันที่ ${d}`}
+                      onClick={() => {
+                        if (!beforeStart && isCurrentMachineInPM) handleOpenDayModal(d);
+                      }}
+                      className={`py-1 px-0.5 text-center border-r border-slate-200 text-[9px] font-medium truncate max-w-[32px] ${
+                        beforeStart || !isCurrentMachineInPM
+                          ? 'bg-slate-100/70 text-slate-300 cursor-not-allowed'
+                          : 'text-slate-600 cursor-pointer hover:bg-blue-50'
+                      }`}
+                      title={
+                        beforeStart
+                          ? `เริ่มตรวจสอบ ${DATA_START_LABEL_TH}`
+                          : supervisor
+                          ? `หัวหน้าฝ่าย: ${supervisor}`
+                          : `คลิกเพื่อลงชื่อหัวหน้าฝ่ายวันที่ ${d}`
+                      }
                     >
                       {supervisor ? supervisor.split(' ')[0] : '-'}
                     </td>

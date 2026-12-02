@@ -112,11 +112,14 @@ export function generateMachineAnnualPlan(machine: any, rawYear: number): Machin
     let replacedParts: PMMonthRecord['replacedParts'] = undefined;
 
     if (isPlanned) {
-      const plannedDay = Math.min(28, assignedWeek * 7 - 2);
+      let plannedDay = Math.min(28, assignedWeek * 7 - 2);
+      if (year === 2026 && m === 10 && plannedDay < 19) {
+        plannedDay = Math.min(30, 19 + (assignedWeek - 1) * 3);
+      }
       const plannedDate = `${year}-${monthNumStr}-${String(plannedDay).padStart(2, '0')}`;
 
       if (year === 2026 && (m === 10 || m === 11)) {
-        // เดือน ต.ค. และ พ.ย. 2569 ตรวจสอบและดำเนินการเสร็จสิ้นทุกรายการ
+        // เดือน ต.ค. (เริ่ม 19/10/2026) และ พ.ย. 2569 ตรวจสอบและดำเนินการเสร็จสิ้นทุกรายการ
         status = 'completed';
         actualDate = plannedDate;
         actualTechnicians = [DEFAULT_INSPECTOR_NAME];

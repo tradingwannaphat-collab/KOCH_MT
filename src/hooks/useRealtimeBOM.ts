@@ -15,6 +15,7 @@ export function useRealtimeBOM() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hasHydratedRef = useRef(false);
   const hasLocalMutationRef = useRef(false);
   const hasBackendSyncedRef = useRef(false);
 
@@ -25,12 +26,12 @@ export function useRealtimeBOM() {
       if (!active) return;
       if (
         Array.isArray(stored) &&
-        stored.length > 0 &&
         !hasLocalMutationRef.current &&
         !hasBackendSyncedRef.current
       ) {
         setBomItems(sanitizeBOMItems(stored, initialBOMItems));
       }
+      hasHydratedRef.current = true;
     });
     return () => {
       active = false;
@@ -38,7 +39,7 @@ export function useRealtimeBOM() {
   }, []);
 
   useEffect(() => {
-    if (bomItems && bomItems.length > 0) {
+    if (hasHydratedRef.current && bomItems) {
       savePersistentCache(CACHE_KEY_BOM, bomItems, true);
     }
   }, [bomItems]);

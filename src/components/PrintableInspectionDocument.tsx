@@ -201,7 +201,7 @@ export const PrintableInspectionDocument = forwardRef<PrintableInspectionDocumen
                 onChange={(e) => onSelectMonth(clampMonthStrToStart(`${e.target.value}-${monthStr || '11'}`))}
                 className="text-xs font-bold text-blue-700 bg-transparent border-0 focus:outline-hidden cursor-pointer"
               >
-                <option value="2026">ปี 2569 (2026) — เริ่ม พ.ย.</option>
+                <option value="2026">ปี 2569 (2026) — เริ่ม 19 ต.ค.</option>
                 <option value="2027">★ ปี 2570 (2027)</option>
                 <option value="2028">★ ปี 2571 (2028)</option>
                 <option value="2029">ปี 2572 (2029)</option>
