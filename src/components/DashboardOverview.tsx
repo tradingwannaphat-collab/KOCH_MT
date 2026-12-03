@@ -682,7 +682,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               <KochLogo size="md" variant="horizontal" />
               <div>
                 <h2 className="text-base font-black text-slate-900">
-                  บริษัท ค็อค แพคเกจจิ้ง แอนด์ พาร์ทเกจ เซอร์วิสเซส จำกัด
+                  บริษัท โค้ช แพคเกจจิ้ง แอนด์ แพคกิ้ง เซอร์วิสเซส จำกัด
                 </h2>
                 <h3 className="text-sm font-bold text-slate-700">
                   รายงานสรุปภาพรวมงานซ่อมบำรุงและสถิติ KPI (MAINTENANCE KPI SUMMARY REPORT)
